@@ -1,12 +1,18 @@
-import { type Word, type Hole } from "$lib/words"
-import { readTextFile, BaseDirectory, writeTextFile } from '@tauri-apps/plugin-fs';
+import { type Word, type Hole } from "$lib/words";
+import { readTextFile } from "@tauri-apps/plugin-fs";
 
 export type DeclEntry = {
     sentence: Word[],
     completed?: boolean
 }
 
-export type Decl = DeclEntry[]
+export interface ArticleMetadata {
+    title: string
+    origin: string
+}
+export interface Decl extends ArticleMetadata {
+    content: DeclEntry[]
+}
 
 function isHole(x: unknown): x is Hole {
     return typeof x === "object" && x !== null
@@ -25,25 +31,31 @@ function isDeclEntry(x: unknown): x is DeclEntry {
         && (e.completed === undefined || typeof e.completed === "boolean");
 }
 
-function parseDeclEntry(s: string): DeclEntry | null {
+function isDecl(x: unknown): x is Decl {
+    if (typeof x !== "object" || x === null) return false;
+    const d = x as Decl;
+    return typeof d.origin === "string"
+        && typeof d.title === "string"
+        && Array.isArray(d.content)
+        && d.content.every(isDeclEntry)
+}
+
+export function parseDecl(s: string): Decl | null {
     try {
         const json: unknown = JSON.parse(s);
-        return isDeclEntry(json) ? json : null;
+        return isDecl(json) ? json : null;
     } catch {
         return null;
     }
 }
 
-export async function readDeclFile(path: string): Promise<Decl> {
-    const file = await readTextFile(path);
-    const lines = file.split(/\r?\n/);
-    const parsed = lines.map(parseDeclEntry)
-    return parsed.filter((e): e is DeclEntry => e !== null);
+export async function open_decl(fpath : string): Promise<Decl> {
+
+    const file = await readTextFile(fpath);
+    const decl = parseDecl(file);
+    if (decl === null) {
+        throw("Failed to parse file")
+    } 
+    return decl
 }
 
-export async function writeDeclFile(decl: Decl, path: string) {
-    const contents = decl
-        .map(entry => JSON.stringify(entry))
-        .join("\n")
-    writeTextFile(path, contents)
-}

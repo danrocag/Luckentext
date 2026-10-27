@@ -1,19 +1,32 @@
 <script lang="ts">
-    import { invoke } from "@tauri-apps/api/core";
-    import Sentence, {type State} from "$lib/components/Sentence.svelte";
-    import {type Word} from "$lib/words"
+    import Sentence, { type State } from "$lib/components/Sentence.svelte";
+    import { type Word } from "$lib/words";
+    import {
+        get_sentence,
+        mark_completed,
+        random_sentence,
+        type SentenceRef,
+    } from "$lib/db";
 
     let words: Word[] = $state([]);
-    let sentence_state: State = $state("loading")
-    
-    invoke<Word[]>("sentence").then(result => {
-        words= result;
-        sentence_state = "hidden";
-    })
+    let ref: SentenceRef = $state({ article: "", index: 0 });
+    let sentence_state: State = $state("loading");
+
+    async function new_sentence() {
+        const ref = await random_sentence();
+        return await get_sentence(ref);
+    }
+    new_sentence()
+
+    function mark_current_completed() {
+        mark_completed(ref).then();
+    }
 </script>
 
 <div class="flex w-full h-full justify-start flex-col gap-20">
-    <h1 class="text-6xl text-balance">Test</h1>
-
-    <Sentence {words} {sentence_state}/>
+    <Sentence
+        {words}
+        {mark_current_completed}
+        {new_sentence}
+    />
 </div>
