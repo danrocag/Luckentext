@@ -1,42 +1,30 @@
-import { type Word, isWord } from "$lib/words";
+// The decl file format: the JSON text an Article is stored and exchanged as.
 
-export type DeclEntry = {
-    sentence: Word[],
-    completed?: boolean
-}
+import { isWord } from "$lib/words";
+import { type Article, type ArticleEntry } from "$lib/articles";
 
-export type ArticleMetadata=  {
-    title: string,
-    origin: string,
-    completed: number
-}
-
-export type Decl = {
-    title: string,
-    origin: string,
-    content: DeclEntry[]
-}
-
-function isDeclEntry(x: unknown): x is DeclEntry {
+function isArticleEntry(x: unknown): x is ArticleEntry {
     if (typeof x !== "object" || x === null) return false;
-    const e = x as DeclEntry;
+    const e = x as ArticleEntry;
     return Array.isArray(e.sentence) && e.sentence.every(isWord)
         && (e.completed === undefined || typeof e.completed === "boolean");
 }
 
-function isDecl(x: unknown): x is Decl {
+/** An Article with no Sentences is invalid. */
+export function isArticle(x: unknown): x is Article {
     if (typeof x !== "object" || x === null) return false;
-    const d = x as Decl;
-    return typeof d.origin === "string"
-        && typeof d.title === "string"
-        && Array.isArray(d.content)
-        && d.content.every(isDeclEntry)
+    const a = x as Article;
+    return typeof a.origin === "string"
+        && typeof a.title === "string"
+        && Array.isArray(a.content)
+        && a.content.length > 0
+        && a.content.every(isArticleEntry)
 }
 
-export function parseDecl(s: string): Decl | null {
+export function parseDecl(s: string): Article | null {
     try {
         const json: unknown = JSON.parse(s);
-        return isDecl(json) ? json : null;
+        return isArticle(json) ? json : null;
     } catch {
         return null;
     }
