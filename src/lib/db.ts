@@ -11,7 +11,8 @@ async function ensure_db_exists() {
 
 export async function add_to_db(title : string, decl : Decl) {
     ensure_db_exists();
-    await writeTextFile(title, JSON.stringify(decl), { baseDir: BaseDirectory.AppData});
+    const file_path = await path.join("db", title);
+    await writeTextFile(file_path, JSON.stringify(decl), { baseDir: BaseDirectory.AppData});
 }
 
 export type ArticleRef = string;

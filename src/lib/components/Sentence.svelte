@@ -136,6 +136,10 @@
     </form>
 
     <div class="flex gap-4 items-center">
+        <Button variant="outline" class="flex-auto green" onclick={submit}
+            >Submit</Button
+        >
+
         <Button variant="outline" class="flex-auto" onclick={reset_sentence}
             >Reset</Button
         >
