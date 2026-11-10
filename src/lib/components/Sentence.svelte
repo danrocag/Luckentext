@@ -6,7 +6,7 @@
     import { Button } from "$lib/components/ui/button/index.js";
     import * as Table from "$lib/components/ui/table/index.js";
     import * as InputGroup from "$lib/components/ui/input-group/index.js";
-    import { type Word, type Hole } from "$lib/words";
+    import { type Word, type Hole, isCorrectAnswer } from "$lib/words";
     import { type ExplanationEntry } from "$lib/explain";
     import { message } from "@tauri-apps/plugin-dialog";
     import { fetch_explanation } from "$lib/explain";
@@ -31,8 +31,7 @@
             if (typeof word === "string") {
                 return true;
             } else {
-                const submitted_word = word.prefix + submitted.get(index)!;
-                return submitted_word === word.full;
+                return isCorrectAnswer(word, submitted.get(index) ?? "");
             }
         });
     }
@@ -50,7 +49,7 @@
                 form.querySelectorAll<HTMLInputElement>("input"),
                 (el, index) => [
                     parseInt(el.dataset.index!),
-                    el.value.toLowerCase(),
+                    el.value,
                 ],
             ),
         );

@@ -1,5 +1,4 @@
-import { type Word, type Hole } from "$lib/words";
-import { readTextFile } from "@tauri-apps/plugin-fs";
+import { type Word, isWord } from "$lib/words";
 
 export type DeclEntry = {
     sentence: Word[],
@@ -16,16 +15,6 @@ export type Decl = {
     title: string,
     origin: string,
     content: DeclEntry[]
-}
-
-function isHole(x: unknown): x is Hole {
-    return typeof x === "object" && x !== null
-        && typeof (x as Hole).full === "string"
-        && typeof (x as Hole).prefix === "string";
-}
-
-function isWord(x: unknown): x is Word {
-    return typeof x === "string" || isHole(x);
 }
 
 function isDeclEntry(x: unknown): x is DeclEntry {
@@ -52,14 +41,3 @@ export function parseDecl(s: string): Decl | null {
         return null;
     }
 }
-
-export async function open_decl(fpath : string): Promise<Decl> {
-
-    const file = await readTextFile(fpath);
-    const decl = parseDecl(file);
-    if (decl === null) {
-        throw("Failed to parse file")
-    } 
-    return decl
-}
-

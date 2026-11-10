@@ -3,8 +3,8 @@
   import * as Attachment from "$lib/components/ui/attachment/index.js";
   import File from "@lucide/svelte/icons/file";
   import { open } from "@tauri-apps/plugin-dialog";
-  import { type Decl, type ArticleMetadata, open_decl } from "$lib/decl";
-  import { add_to_db, fetch_db_metadata } from "$lib/db";
+  import { type Decl, type ArticleMetadata } from "$lib/decl";
+  import { add_to_db, fetch_db_metadata, open_decl } from "$lib/db";
   import { message } from "@tauri-apps/plugin-dialog";
   import { path } from "@tauri-apps/api";
 

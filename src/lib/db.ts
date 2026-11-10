@@ -5,6 +5,15 @@ import { path } from "@tauri-apps/api";
 import { randint } from "$lib/utils";
 import { parseDecl, type ArticleMetadata, type Decl } from "$lib/decl"
 
+export async function open_decl(fpath : string): Promise<Decl> {
+    const file = await readTextFile(fpath);
+    const decl = parseDecl(file);
+    if (decl === null) {
+        throw("Failed to parse file")
+    }
+    return decl
+}
+
 async function ensure_db_exists() {
     await mkdir("db", { baseDir: BaseDirectory.AppData, recursive: true });
 }
