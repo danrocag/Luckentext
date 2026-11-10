@@ -42,7 +42,16 @@ export async function fetch_db(): Promise<Decl[]> {
 }
 
 export async function fetch_db_metadata(): Promise<ArticleMetadata[]> {
-    return await fetch_db();
+    const db = await fetch_db();
+    return db.map((decl) => {
+        const completed = decl.content.map<number>((entry) => entry.completed ? 1 : 0).reduce((a, b) => a+b, 0)/decl.content.length
+
+        return {
+            title: decl.title,
+            origin: decl.origin,
+            completed: completed
+        }
+    })
 }
 
 async function writeDecl(ref: ArticleRef, decl: Decl){

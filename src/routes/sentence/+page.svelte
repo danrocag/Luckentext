@@ -13,10 +13,9 @@
     let sentence_state: State = $state("loading");
 
     async function new_sentence() {
-        const ref = await random_sentence();
+        ref = await random_sentence();
         return await get_sentence(ref);
     }
-    new_sentence()
 
     function mark_current_completed() {
         mark_completed(ref).then();

@@ -6,11 +6,15 @@ export type DeclEntry = {
     completed?: boolean
 }
 
-export interface ArticleMetadata {
-    title: string
-    origin: string
+export type ArticleMetadata=  {
+    title: string,
+    origin: string,
+    completed: number
 }
-export interface Decl extends ArticleMetadata {
+
+export type Decl = {
+    title: string,
+    origin: string,
     content: DeclEntry[]
 }
 

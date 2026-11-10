@@ -31,23 +31,16 @@
             if (typeof word === "string") {
                 return true;
             } else {
-                let submitted_word = word.prefix + submitted.get(index)!;
+                const submitted_word = word.prefix + submitted.get(index)!;
                 return submitted_word === word.full;
             }
         });
     }
-
     let correct: (boolean | null)[] = $derived.by(calc_correct);
 
     function calc_all_correct(): boolean {
-        const all_correct = correct.every((el) => el || el === null);
-        if (all_correct) {
-            reset_sentence();
-            mark_current_completed();
-        }
-        return all_correct;
+        return correct.every((el) => el || el === null);
     }
-
     let all_correct = $derived.by(calc_all_correct);
 
     function submit() {
@@ -61,6 +54,9 @@
                 ],
             ),
         );
+        if (all_correct) {
+            mark_current_completed();
+        }
     }
 
     function reset_sentence() {

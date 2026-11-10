@@ -54,7 +54,7 @@
         </Attachment.Media>
         <Attachment.Content>
           <Attachment.Title>{file.title}</Attachment.Title>
-          <Attachment.Description>Origin: {file.origin}</Attachment.Description>
+          <Attachment.Description>Origin: {file.origin}, {Intl.NumberFormat("de-DE",{style: "percent"}).format(file.completed)}</Attachment.Description>
         </Attachment.Content>
       </Attachment.Root>
     {/each}
