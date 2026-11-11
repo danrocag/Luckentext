@@ -40,12 +40,9 @@
           },
         ],
       });
-      if (typeof fpath == "string") {
-        await importDeclFile(fpath);
-        await refresh();
-      } else {
-        throw "Failed to open file";
-      }
+      if (fpath === null) return; // the learner cancelled the dialog
+      await importDeclFile(fpath);
+      await refresh();
     } catch (e: unknown) {
       report(e);
     }

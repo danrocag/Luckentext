@@ -1,34 +1,22 @@
 <script lang="ts">
-    import Sentence, { type State } from "$lib/components/Sentence.svelte";
-    import { type Word } from "$lib/words";
-    import { type SentenceRef } from "$lib/articles";
+    import { message } from "@tauri-apps/plugin-dialog";
+    import Sentence from "$lib/components/Sentence.svelte";
     import { articles } from "$lib/articles.tauri";
+    import { fetch_explanation } from "$lib/explain";
+    import { createPracticeSession } from "$lib/practice.svelte.js";
 
-    let words: Word[] = $state([]);
-    let ref: SentenceRef = $state({ article: "", index: 0 });
-    let sentence_state: State = $state("loading");
-    let no_articles = $state(false);
-
-    async function new_sentence() {
-        const next = await articles.randomSentence();
-        no_articles = next === null;
-        if (next === null) return [];
-        ref = next;
-        return await articles.getSentence(ref);
-    }
-
-    function mark_current_completed() {
-        articles.markCompleted(ref).then();
-    }
+    const session = createPracticeSession({
+        store: articles,
+        explain: fetch_explanation,
+        report: (text) => void message(text),
+    });
+    session.start();
 </script>
 
-{#if no_articles}
+{#if session.phase === "empty"}
     <p>There is nothing to practise yet. Import an Article first.</p>
+{:else}
+    <div class="flex w-full h-full justify-start flex-col gap-20">
+        <Sentence {session} />
+    </div>
 {/if}
-<div class="flex w-full h-full justify-start flex-col gap-20 {no_articles ? 'hidden' : ''}">
-    <Sentence
-        {words}
-        {mark_current_completed}
-        {new_sentence}
-    />
-</div>
