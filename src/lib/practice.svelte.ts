@@ -4,7 +4,7 @@
 // renders the state and calls the commands.
 
 import type { ArticleStore, SentenceRef } from "$lib/articles";
-import type { ExplanationEntry } from "$lib/explain";
+import type { Explain, ExplanationEntry } from "$lib/explain";
 import { isCorrectAnswer, type Word } from "$lib/words";
 
 /** `empty` means the store has no readable Article. */
@@ -20,7 +20,11 @@ export type ExplanationState =
 
 export type PracticeSessionDeps = {
     store: Pick<ArticleStore, "randomSentence" | "getSentence" | "markCompleted">;
-    explain: (words: Word[]) => Promise<ExplanationEntry[]>;
+    /**
+     * Resolves to the function that explains a Sentence, or to null when no
+     * Explanation can be requested. Called once, by `start()`.
+     */
+    explainer: () => Promise<Explain | null>;
     /** Tells the learner that something failed. */
     report: (message: string) => void;
 };
@@ -44,8 +48,10 @@ export type PracticeSession = {
     /** True while graded with every Hole correct. */
     readonly allCorrect: boolean;
     readonly explanation: ExplanationState;
+    /** False until `start()` has found something to request Explanations from. */
+    readonly canExplain: boolean;
 
-    /** Loads the first Sentence. Does nothing once the session has started. */
+    /** Loads the first Sentence and the explainer. Does nothing once the session has started. */
     start(): Promise<void>;
     /** Only while answering, and only for a Hole of `current`. */
     setAnswer(index: number, text: string): void;
@@ -55,14 +61,14 @@ export type PracticeSession = {
     reset(): void;
     /** In any phase. Discards the explanation, and only the latest call's response is applied. */
     newSentence(): Promise<void>;
-    /** Only while answering or graded, and only when there is no explanation yet. */
+    /** Only while answering or graded, while `canExplain`, and only when there is no explanation yet. */
     explain(): Promise<void>;
 };
 
 /** Creating a session does no I/O. Call `start()` to load the first Sentence. */
 export function createPracticeSession({
     store,
-    explain: explainWords,
+    explainer,
     report,
 }: PracticeSessionDeps): PracticeSession {
     let phase = $state<PracticePhase>("loading");
@@ -70,6 +76,8 @@ export function createPracticeSession({
     let current = $state.raw<PracticeSentence | null>(null);
     let answers = $state.raw<Record<number, string>>({});
     let explanation = $state.raw<ExplanationState>({ status: "none" });
+    // Null until the explainer resolves, and for good if it resolves to null.
+    let explainWords = $state.raw<Explain | null>(null);
 
     const grades = $derived(
         phase === "graded" && current !== null ? grade(current.words, answers) : null,
@@ -114,8 +122,16 @@ export function createPracticeSession({
         }
     }
 
+    async function loadExplainer() {
+        try {
+            explainWords = await explainer();
+        } catch (error) {
+            report(messageOf(error));
+        }
+    }
+
     async function start() {
-        if (loadToken === 0) await newSentence();
+        if (loadToken === 0) await Promise.all([newSentence(), loadExplainer()]);
     }
 
     function setAnswer(index: number, text: string) {
@@ -142,7 +158,7 @@ export function createPracticeSession({
 
     async function explain() {
         if ((phase !== "answering" && phase !== "graded") || current === null) return;
-        if (explanation.status !== "none") return;
+        if (explanation.status !== "none" || explainWords === null) return;
         const token = ++explanationToken;
         explanation = { status: "loading" };
         try {
@@ -173,6 +189,9 @@ export function createPracticeSession({
         },
         get explanation() {
             return explanation;
+        },
+        get canExplain() {
+            return explainWords !== null;
         },
         start,
         setAnswer,

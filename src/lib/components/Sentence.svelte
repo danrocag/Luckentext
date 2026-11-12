@@ -4,6 +4,7 @@
     import * as InputGroup from "$lib/components/ui/input-group/index.js";
     import * as Kbd from "$lib/components/ui/kbd/index.js";
     import { tick } from "svelte";
+    import { goto } from "$app/navigation";
     import { toast } from "svelte-sonner";
     import { type PracticePhase, type PracticeSession } from "$lib/practice.svelte.js";
     import { type PracticeCommand, commandFor, isMac, shortcutKeys } from "$lib/shortcuts";
@@ -16,8 +17,19 @@
         submit: () => session.submit(),
         reset: () => session.reset(),
         newSentence: () => session.newSentence(),
-        explain: () => session.explain(),
+        explain,
     };
+
+    // Shared by the Explain button and its shortcut.
+    function explain() {
+        if (session.canExplain) {
+            session.explain();
+            return;
+        }
+        toast("Add an OpenRouter API key in Settings", {
+            action: { label: "Settings", onClick: () => goto("/settings") },
+        });
+    }
 
     function onkeydown(event: KeyboardEvent) {
         const command = commandFor(event, mac);
@@ -50,8 +62,14 @@
 
 <svelte:window {onkeydown} />
 
-{#snippet commandButton(command: PracticeCommand, label: string)}
-    <Button variant="outline" class="flex-auto" onclick={run[command]}>
+{#snippet commandButton(command: PracticeCommand, label: string, unavailable = false)}
+    <!-- An unavailable command stays clickable, so that it can say why. -->
+    <Button
+        variant="outline"
+        class={["flex-auto", unavailable && "opacity-50"]}
+        aria-disabled={unavailable}
+        onclick={run[command]}
+    >
         {label}
         <Kbd.Group>
             {#each keys[command] as key}
@@ -116,7 +134,7 @@
             {@render commandButton("submit", "Submit")}
             {@render commandButton("reset", "Reset")}
             {@render commandButton("newSentence", "New sentence")}
-            {@render commandButton("explain", "Explain")}
+            {@render commandButton("explain", "Explain", !session.canExplain)}
         </div>
 
         <div class="flex gap-4 items-center">

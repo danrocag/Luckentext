@@ -1,6 +1,6 @@
 # Disable Explain when no explanation source is configured
 
-Status: ready-for-agent
+Status: closed
 Strength: Worth exploring
 Dependency category: in-process
 Blocked by: 03 (implemented)

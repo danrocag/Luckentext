@@ -34,6 +34,8 @@ export class ExplanationError extends Error {
     }
 }
 
+export type Explain = (words: Word[]) => Promise<ExplanationEntry[]>;
+
 export type ExplainerDeps = {
     fetch: typeof fetch;
     /** The current settings. Called on every request, so a saved change applies to the next one. */
@@ -94,20 +96,21 @@ const openRouter = {
     },
 };
 
+function hasKey(settings: Settings): boolean {
+    return settings.apiKey.trim() !== "";
+}
+
 const malformed = () =>
     new ExplanationError("malformed", "The explanation could not be read. Try again.");
 
 /** Creating the explainer does no I/O. It rejects only with an ExplanationError. */
-export function createExplainer({
-    fetch,
-    settings,
-}: ExplainerDeps): (words: Word[]) => Promise<ExplanationEntry[]> {
+export function createExplainer({ fetch, settings }: ExplainerDeps): Explain {
     return async (words) => {
         const holes = words.filter((word): word is Hole => typeof word !== "string");
         if (holes.length === 0) return [];
 
         const current = await settings();
-        if (current.apiKey.trim() === "") {
+        if (!hasKey(current)) {
             throw new ExplanationError("no-key", "Add an OpenRouter API key in Settings to get explanations.");
         }
 
@@ -158,4 +161,12 @@ export function createExplainer({
         // Entries are matched to Holes by position, and show the Hole's own word.
         return parsed.data.entries.map((entry, i) => ({ ...entry, word: holes[i].full }));
     };
+}
+
+/**
+ * The explainer, or null when no Explanation can be requested because no API
+ * key is set. Reads the settings once to decide.
+ */
+export async function loadExplainer(deps: ExplainerDeps): Promise<Explain | null> {
+    return hasKey(await deps.settings()) ? createExplainer(deps) : null;
 }

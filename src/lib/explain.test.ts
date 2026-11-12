@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ExplanationError, createExplainer } from "$lib/explain";
+import { ExplanationError, createExplainer, loadExplainer } from "$lib/explain";
 import type { Settings } from "$lib/settings";
 import type { Word } from "$lib/words";
 
@@ -159,5 +159,23 @@ describe("Explainer", () => {
 
         expect(new Headers(t.fetch.mock.calls[1][1]?.headers).get("Authorization")).toBe("Bearer sk-other");
         expect(t.body(1).model).toBe("other/model");
+    });
+});
+
+describe("loadExplainer", () => {
+    it.each([
+        ["an empty key", ""],
+        ["a blank key", "   "],
+    ])("is null for %s", async (_name, apiKey) => {
+        const fetch = vi.fn<Fetch>();
+        expect(await loadExplainer({ fetch, settings: async () => ({ ...SETTINGS, apiKey }) })).toBeNull();
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it("is a working explainer when a key is set", async () => {
+        const fetch = vi.fn<Fetch>(async () => explanation("einem", "Kind"));
+        const explain = await loadExplainer({ fetch, settings: async () => SETTINGS });
+        expect(await explain?.(SENTENCE)).toEqual([entry("einem"), entry("Kind")]);
+        expect(fetch).toHaveBeenCalledOnce();
     });
 });

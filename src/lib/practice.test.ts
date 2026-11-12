@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { type SentenceRef, createArticleStore, createMemoryArticleFiles } from "$lib/articles";
-import { type ExplanationEntry, ExplanationError } from "$lib/explain";
+import { type Explain, type ExplanationEntry, ExplanationError } from "$lib/explain";
 import { type PracticeSessionDeps, createPracticeSession } from "$lib/practice.svelte.js";
 import type { Hole, Word } from "$lib/words";
 
@@ -50,7 +50,11 @@ function held<A extends unknown[], R>(fn: (...args: A) => Promise<R>) {
     return Object.assign(wrapper, { calls });
 }
 
-type Overrides = Partial<PracticeSessionDeps["store"]> & Partial<Pick<PracticeSessionDeps, "explain">>;
+type Overrides = Partial<PracticeSessionDeps["store"]> &
+    Partial<Pick<PracticeSessionDeps, "explainer">> & {
+        /** The explain function the session's explainer resolves to. */
+        explain?: Explain;
+    };
 
 /**
  * The real store over memory files, holding one Article with every Sentence
@@ -80,10 +84,10 @@ async function setup(...picks: Name[]) {
         async damage() {
             for (const name of await files.list()) await files.write(name, "{");
         },
-        session({ explain: explainWords = explain, ...storeMethods }: Overrides = {}) {
+        session({ explain: explainWords = explain, explainer, ...storeMethods }: Overrides = {}) {
             return createPracticeSession({
                 store: { ...store, ...storeMethods },
-                explain: explainWords,
+                explainer: explainer ?? (async () => explainWords),
                 report,
             });
         },
@@ -516,6 +520,59 @@ describe("Practice session", () => {
             await explanations.calls[0].fail("Explanation request failed");
             expect(t.report).not.toHaveBeenCalled();
             expect(session.explanation).toEqual({ status: "none" });
+        });
+    });
+
+    describe("without an explanation source", () => {
+        it("cannot explain before the explainer has resolved", async () => {
+            const t = await setup("dem");
+            const explainers = held(async () => t.explain);
+            const session = t.session({ explainer: explainers });
+            expect(session.canExplain).toBe(false);
+            expect(explainers.calls).toHaveLength(0); // creating the session does no I/O
+
+            const started = session.start();
+            await settle(); // the Sentence has loaded, the explainer has not
+            expect(session.phase).toBe("answering");
+            expect(session.canExplain).toBe(false);
+            await session.explain();
+            expect(session.explanation).toEqual({ status: "none" });
+            expect(t.explain).not.toHaveBeenCalled();
+
+            await explainers.calls[0].release();
+            await started;
+            expect(session.canExplain).toBe(true);
+            await session.explain();
+            expect(session.explanation).toEqual({ status: "loaded", entries: ENTRIES });
+        });
+
+        it("cannot explain when the explainer resolves to null", async () => {
+            const t = await setup("dem");
+            const session = t.session({ explainer: async () => null });
+            await session.start();
+            expect(session.canExplain).toBe(false);
+
+            await session.explain();
+            expect(session.explanation).toEqual({ status: "none" });
+            expect(t.report).not.toHaveBeenCalled();
+        });
+
+        it("reports a rejecting explainer once and cannot explain", async () => {
+            const t = await setup("dem", "ein");
+            const explainer = vi.fn(async (): Promise<Explain | null> => {
+                throw new Error("Permission denied");
+            });
+            const session = t.session({ explainer });
+            await session.start();
+            expect(session.phase).toBe("answering");
+            expect(session.canExplain).toBe(false);
+
+            await session.explain();
+            await session.newSentence();
+            await session.start();
+            expect(t.report).toHaveBeenCalledExactlyOnceWith("Permission denied");
+            expect(explainer).toHaveBeenCalledOnce();
+            expect(session.canExplain).toBe(false);
         });
     });
 
