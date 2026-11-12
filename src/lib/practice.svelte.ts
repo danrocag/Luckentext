@@ -51,7 +51,7 @@ export type PracticeSession = {
     /** False until `start()` has found something to request Explanations from. */
     readonly canExplain: boolean;
 
-    /** Loads the first Sentence and the explainer. Does nothing once the session has started. */
+    /** Loads the explainer and, unless one was loaded already, the first Sentence. Does nothing once the session has started. */
     start(): Promise<void>;
     /** Only while answering, and only for a Hole of `current`. */
     setAnswer(index: number, text: string): void;
@@ -88,6 +88,7 @@ export function createPracticeSession({
     // response is applied only while its token is still the latest one.
     let loadToken = 0;
     let explanationToken = 0;
+    let started = false;
     // The phase a failed load returns to while there is a Sentence to show.
     let resumePhase: "answering" | "graded" = "answering";
 
@@ -122,7 +123,7 @@ export function createPracticeSession({
         }
     }
 
-    async function loadExplainer() {
+    async function resolveExplainer() {
         try {
             explainWords = await explainer();
         } catch (error) {
@@ -131,7 +132,10 @@ export function createPracticeSession({
     }
 
     async function start() {
-        if (loadToken === 0) await Promise.all([newSentence(), loadExplainer()]);
+        if (started) return;
+        started = true;
+        // A Sentence loaded before the start is kept.
+        await Promise.all([loadToken === 0 ? newSentence() : undefined, resolveExplainer()]);
     }
 
     function setAnswer(index: number, text: string) {

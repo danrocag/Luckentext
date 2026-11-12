@@ -150,6 +150,19 @@ describe("Explainer", () => {
         expect(error.message).toContain("timed out");
     });
 
+    it("is network when the request times out while the body arrives", async () => {
+        const t = setup(async () => {
+            const response = new Response("", { status: 200 });
+            response.text = async () => {
+                throw new DOMException("The operation timed out.", "TimeoutError");
+            };
+            return response;
+        });
+        const error = await errorOf(t.explain(SENTENCE));
+        expect(error.kind).toBe("network");
+        expect(error.message).toContain("timed out");
+    });
+
     it("uses a setting changed between two calls", async () => {
         const t = setup(async () => explanation("einem", "Kind"));
         await t.explain(SENTENCE);

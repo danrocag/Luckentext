@@ -60,6 +60,9 @@ describe("parseDecl", () => {
                 "Sentence 3, word 5: the full word must start with its prefix",
             ],
             ["an empty content", sentences(), "the article has no sentences"],
+            ["a missing content", JSON.stringify({ title: "T", origin: "Q" }), "the article has no list of sentences"],
+            ["a Sentence that is not an object", sentences({ sentence: ["Hallo"] }, 5), "Sentence 2: it has no list of words"],
+            ["a Sentence without words", sentences({}), "Sentence 1: it has no list of words"],
             ["a missing title", JSON.stringify({ origin: "Q", content: [{ sentence: ["Hallo"] }] }), "title: it is missing or is not text"],
             ["a non-string origin", JSON.stringify({ title: "T", origin: 3, content: [{ sentence: ["Hallo"] }] }), "origin: it is missing or is not text"],
             [

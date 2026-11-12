@@ -546,6 +546,18 @@ describe("Practice session", () => {
             expect(session.explanation).toEqual({ status: "loaded", entries: ENTRIES });
         });
 
+        it("resolves the explainer on start even after a new Sentence", async () => {
+            const t = await setup("dem", "ein");
+            const session = t.session();
+            await session.newSentence();
+            expect(session.canExplain).toBe(false);
+
+            await session.start();
+            expect(session.canExplain).toBe(true);
+            expect(session.current?.ref).toEqual(t.refOf("dem"));
+            expect(t.store.randomSentence).toHaveBeenCalledOnce();
+        });
+
         it("cannot explain when the explainer resolves to null", async () => {
             const t = await setup("dem");
             const session = t.session({ explainer: async () => null });

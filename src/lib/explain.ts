@@ -114,12 +114,15 @@ export function createExplainer({ fetch, settings }: ExplainerDeps): Explain {
             throw new ExplanationError("no-key", "Add an OpenRouter API key in Settings to get explanations.");
         }
 
+        // The timeout covers the body too, so the body is read here.
         let response: Response;
+        let text: string;
         try {
             response = await fetch(openRouter.url, {
                 ...openRouter.request(current, prompt(words), jsonSchema()),
                 signal: AbortSignal.timeout(TIMEOUT_MS),
             });
+            text = await response.text();
         } catch (error) {
             const timedOut = error instanceof DOMException && error.name === "TimeoutError";
             throw new ExplanationError(
@@ -130,10 +133,9 @@ export function createExplainer({ fetch, settings }: ExplainerDeps): Explain {
             );
         }
 
-        // Read as text first, so a body that is not JSON is still a body.
         let body: unknown;
         try {
-            body = JSON.parse(await response.text());
+            body = JSON.parse(text);
         } catch {
             body = undefined;
         }

@@ -5,16 +5,21 @@ import { WordSchema } from "$lib/words";
 
 const NOT_TEXT = "it is missing or is not text";
 
-export const ArticleEntrySchema = z.object({
-    sentence: z.array(WordSchema, "it has no list of words"),
-    completed: z.boolean("completed must be true or false").optional(),
-});
+const NO_WORDS = "it has no list of words";
+
+export const ArticleEntrySchema = z.object(
+    {
+        sentence: z.array(WordSchema, NO_WORDS),
+        completed: z.boolean("completed must be true or false").optional(),
+    },
+    NO_WORDS,
+);
 
 /** An Article with no Sentences is invalid. */
 export const ArticleSchema = z.object({
     title: z.string(NOT_TEXT),
     origin: z.string(NOT_TEXT),
-    content: z.array(ArticleEntrySchema).min(1, "the article has no sentences"),
+    content: z.array(ArticleEntrySchema, "the article has no list of sentences").min(1, "the article has no sentences"),
 });
 
 export type ArticleEntry = z.infer<typeof ArticleEntrySchema>;
@@ -27,7 +32,7 @@ export function isArticle(x: unknown): x is Article {
     return ArticleSchema.safeParse(x).success;
 }
 
-/** Names where in a decl file an issue is, counting Sentences and words from 1. */
+/** Names where in an Article an issue is, counting Sentences and words from 1. */
 function reasonOf({ path, message }: z.core.$ZodIssue): string {
     const [field, sentence, inner, word] = path;
     if (field === "content" && typeof sentence === "number") {

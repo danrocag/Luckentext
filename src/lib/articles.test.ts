@@ -217,7 +217,7 @@ describe("decl importer", () => {
         expect((await store.listArticles()).articles).toMatchObject([{ ref, title: "Der Hund" }]);
     });
 
-    it("says which Sentence of an invalid file is wrong", async () => {
+    it("says which Sentence of an invalid Article is wrong", async () => {
         const text = JSON.stringify({
             title: "Der Hund",
             origin: "Test",
