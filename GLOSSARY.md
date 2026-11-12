@@ -17,3 +17,6 @@ _Avoid_: Gap, blank
 
 **Practice session**:
 One learner working through Sentences one at a time: answering a Sentence, having it graded, then resetting it to try again or moving on to another.
+
+**Explanation**:
+For each Hole of a Sentence, its Casus, Genus and Numerus, and why that Casus applies.

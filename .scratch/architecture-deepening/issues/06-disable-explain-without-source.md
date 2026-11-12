@@ -3,7 +3,7 @@
 Status: ready-for-agent
 Strength: Worth exploring
 Dependency category: in-process
-Blocked by: 03
+Blocked by: 03 (implemented)
 
 ## Problem
 

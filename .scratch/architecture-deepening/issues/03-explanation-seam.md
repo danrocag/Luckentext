@@ -1,6 +1,6 @@
 # Put a seam at the explanation module
 
-Status: ready-for-agent
+Status: closed
 Strength: Worth exploring
 Dependency category: ports & adapters
 

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { type SentenceRef, createArticleStore, createMemoryArticleFiles } from "$lib/articles";
-import type { ExplanationEntry } from "$lib/explain";
+import { type ExplanationEntry, ExplanationError } from "$lib/explain";
 import { type PracticeSessionDeps, createPracticeSession } from "$lib/practice.svelte.js";
 import type { Hole, Word } from "$lib/words";
 
@@ -461,13 +461,13 @@ describe("Practice session", () => {
         });
 
         it("is reported on failure and can be retried", async () => {
-            const failure = 'Explanation request failed with code 401: "No auth credentials found"';
+            const failure = "The explanation request failed with status 401: No auth credentials found";
             const t = await setup("dem");
             const explanations = held(t.explain);
             const session = t.session({ explain: explanations });
             await session.start();
             session.explain();
-            await explanations.calls[0].fail(failure);
+            await explanations.calls[0].fail(new ExplanationError("http", failure, 401));
             expect(t.report).toHaveBeenCalledExactlyOnceWith(failure);
             expect(session.explanation).toEqual({ status: "none" });
 

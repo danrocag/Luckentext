@@ -2,12 +2,13 @@
     import { message } from "@tauri-apps/plugin-dialog";
     import Sentence from "$lib/components/Sentence.svelte";
     import { articles } from "$lib/articles.tauri";
-    import { fetch_explanation } from "$lib/explain";
+    import { createExplainer } from "$lib/explain";
     import { createPracticeSession } from "$lib/practice.svelte.js";
+    import { settings } from "$lib/settings.tauri";
 
     const session = createPracticeSession({
         store: articles,
-        explain: fetch_explanation,
+        explain: createExplainer({ fetch, settings: settings.load }),
         report: (text) => void message(text),
     });
     session.start();
