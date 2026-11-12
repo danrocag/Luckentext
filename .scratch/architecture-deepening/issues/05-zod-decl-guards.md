@@ -1,6 +1,6 @@
 # Replace the hand-written decl guards with zod schemas
 
-Status: ready-for-agent
+Status: closed
 Strength: Worth exploring
 Dependency category: in-process
 Blocked by: 03 (implemented)

@@ -1,16 +1,7 @@
 import { type Word } from "$lib/words";
-import { isArticle, parseDecl } from "$lib/decl";
+import { type Article, checkArticle, parseDecl } from "$lib/decl";
 
-export type ArticleEntry = {
-    sentence: Word[],
-    completed?: boolean
-}
-
-export type Article = {
-    title: string,
-    origin: string,
-    content: ArticleEntry[]
-}
+export type { Article, ArticleEntry } from "$lib/decl";
 
 /** Opaque handle minted by the store. Callers never build or inspect one. */
 export type ArticleRef = string;
@@ -105,7 +96,8 @@ export function createArticleStore(
 
     async function readArticle(name: string): Promise<Article | null> {
         try {
-            return parseDecl(await files.read(name));
+            const parsed = parseDecl(await files.read(name));
+            return parsed.ok ? parsed.article : null;
         } catch {
             return null;
         }
@@ -149,10 +141,11 @@ export function createArticleStore(
 
     return {
         async addArticle(article) {
-            if (!isArticle(article)) {
+            const checked = checkArticle(article);
+            if (!checked.ok) {
                 throw new ArticleStoreError(
                     "invalid",
-                    "This article cannot be used for practice: it has no sentences or is malformed.",
+                    `This article cannot be used for practice: ${checked.reason}.`,
                 );
             }
             const { readable, names } = await readAll();
@@ -210,13 +203,10 @@ export function createDeclImporter(
     readText: (path: string) => Promise<string>,
 ): (path: string) => Promise<ArticleRef> {
     return async (path) => {
-        const article = parseDecl(await readText(path));
-        if (article === null) {
-            throw new ArticleStoreError(
-                "invalid",
-                "This file is not a valid article: it is malformed or has no sentences.",
-            );
+        const parsed = parseDecl(await readText(path));
+        if (!parsed.ok) {
+            throw new ArticleStoreError("invalid", `This file is not a valid article: ${parsed.reason}.`);
         }
-        return store.addArticle(article);
+        return store.addArticle(parsed.article);
     };
 }

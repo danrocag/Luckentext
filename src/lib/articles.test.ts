@@ -134,6 +134,9 @@ describe("Article store", () => {
     it("refuses an Article with no Sentences", async () => {
         const store = newStore();
         expect(await kindOf(store.addArticle(article("Leer", 0)))).toBe("invalid");
+        await expect(store.addArticle(article("Leer", 0))).rejects.toThrow(
+            "This article cannot be used for practice: the article has no sentences.",
+        );
         expect(await store.listArticles()).toEqual({ articles: [], unreadable: 0 });
     });
 
@@ -212,6 +215,18 @@ describe("decl importer", () => {
         const { store, importDeclFile } = importer(JSON.stringify(article("Der Hund")));
         const ref = await importDeclFile("/somewhere/hund.decl");
         expect((await store.listArticles()).articles).toMatchObject([{ ref, title: "Der Hund" }]);
+    });
+
+    it("says which Sentence of an invalid file is wrong", async () => {
+        const text = JSON.stringify({
+            title: "Der Hund",
+            origin: "Test",
+            content: [{ sentence: ["Der", "Hund"] }, { sentence: [{ full: "dem", prefix: "da" }] }],
+        });
+        const { importDeclFile } = importer(text);
+        await expect(importDeclFile("/somewhere/hund.decl")).rejects.toThrow(
+            "This file is not a valid article: Sentence 2, word 1: the full word must start with its prefix.",
+        );
     });
 
     it("throws invalid for a file that does not parse", async () => {

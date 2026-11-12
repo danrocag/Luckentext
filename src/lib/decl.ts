@@ -1,31 +1,58 @@
 // The decl file format: the JSON text an Article is stored and exchanged as.
 
-import { isWord } from "$lib/words";
-import { type Article, type ArticleEntry } from "$lib/articles";
+import { z } from "zod";
+import { WordSchema } from "$lib/words";
 
-function isArticleEntry(x: unknown): x is ArticleEntry {
-    if (typeof x !== "object" || x === null) return false;
-    const e = x as ArticleEntry;
-    return Array.isArray(e.sentence) && e.sentence.every(isWord)
-        && (e.completed === undefined || typeof e.completed === "boolean");
-}
+const NOT_TEXT = "it is missing or is not text";
+
+export const ArticleEntrySchema = z.object({
+    sentence: z.array(WordSchema, "it has no list of words"),
+    completed: z.boolean("completed must be true or false").optional(),
+});
 
 /** An Article with no Sentences is invalid. */
+export const ArticleSchema = z.object({
+    title: z.string(NOT_TEXT),
+    origin: z.string(NOT_TEXT),
+    content: z.array(ArticleEntrySchema).min(1, "the article has no sentences"),
+});
+
+export type ArticleEntry = z.infer<typeof ArticleEntrySchema>;
+export type Article = z.infer<typeof ArticleSchema>;
+
+/** `reason` is written for the learner and names the first thing that is wrong. */
+export type ArticleCheck = { ok: true; article: Article } | { ok: false; reason: string };
+
 export function isArticle(x: unknown): x is Article {
-    if (typeof x !== "object" || x === null) return false;
-    const a = x as Article;
-    return typeof a.origin === "string"
-        && typeof a.title === "string"
-        && Array.isArray(a.content)
-        && a.content.length > 0
-        && a.content.every(isArticleEntry)
+    return ArticleSchema.safeParse(x).success;
 }
 
-export function parseDecl(s: string): Article | null {
-    try {
-        const json: unknown = JSON.parse(s);
-        return isArticle(json) ? json : null;
-    } catch {
-        return null;
+/** Names where in a decl file an issue is, counting Sentences and words from 1. */
+function reasonOf({ path, message }: z.core.$ZodIssue): string {
+    const [field, sentence, inner, word] = path;
+    if (field === "content" && typeof sentence === "number") {
+        return inner === "sentence" && typeof word === "number"
+            ? `Sentence ${sentence + 1}, word ${word + 1}: ${message}`
+            : `Sentence ${sentence + 1}: ${message}`;
     }
+    if (path.length === 1 && (field === "title" || field === "origin")) return `${field}: ${message}`;
+    return message;
+}
+
+export function checkArticle(x: unknown): ArticleCheck {
+    const parsed = ArticleSchema.safeParse(x);
+    if (!parsed.success) return { ok: false, reason: reasonOf(parsed.error.issues[0]) };
+    // The value itself, not zod's copy, so fields the schema does not know
+    // survive a later rewrite of the file.
+    return { ok: true, article: x as Article };
+}
+
+export function parseDecl(s: string): ArticleCheck {
+    let json: unknown;
+    try {
+        json = JSON.parse(s);
+    } catch {
+        return { ok: false, reason: "the file is not valid JSON" };
+    }
+    return checkArticle(json);
 }
