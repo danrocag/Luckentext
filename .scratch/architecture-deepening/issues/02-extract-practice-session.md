@@ -1,6 +1,6 @@
 # Extract the practice session from Sentence.svelte
 
-Status: ready-for-agent
+Status: closed
 Strength: Strong
 Dependency category: in-process
 Blocked by: 01 (implemented)

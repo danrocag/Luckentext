@@ -1,9 +1,9 @@
 # Declare error modes at each interface
 
-Status: needs-triage
+Status: wontfix
 Strength: Speculative
 Dependency category: in-process
-Blocked by: 01, 02, 03
+Blocked by: 01 (implemented), 02 (implemented), 03
 
 ## Problem
 
@@ -23,3 +23,7 @@ Treat failure as part of each module's interface while 01, 02 and 03 land, then 
 - Cancelling the file dialog shows no error.
 - Importing an invalid Article shows a message that says what went wrong.
 - Each deepened module's error modes are covered by tests through its interface.
+
+## Comments
+
+- 2026-11-12: Re-triaged with Daniel. Dissolved by 01 and 02: `db.ts` is gone, cancelling the file dialog returns early, an invalid import throws `ArticleStoreError("invalid", …)`, and the practice session's `messageOf` replaced the raw pass-through in `Sentence.svelte`. The store's error modes are tested through `kindOf` in `articles.test.ts`, and 03 adds tests for the explainer's. The one remaining criterion, that an invalid import says what went wrong, moved to issue 05.

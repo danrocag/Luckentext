@@ -1,6 +1,6 @@
 # Deepen the Article store
 
-Status: ready-for-agent
+Status: closed
 Strength: Strong
 Dependency category: local-substitutable
 
