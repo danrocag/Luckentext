@@ -1,7 +1,6 @@
 # Spec: choice exercises from analyzer Articles
 
 Status: ready to split into issues
-Map: [Choice exercises from analyzer Articles](map.md)
 
 ## Summary
 
