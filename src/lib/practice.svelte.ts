@@ -4,7 +4,7 @@
 // renders the state and calls the commands.
 
 import type { ArticleStore, SentenceRef } from "$lib/articles";
-import { type Blank, type Sentence, type Verdict, blanksOf, gradeOf } from "$lib/blanks";
+import { type Blank, type Sentence, type Verdict, blanksOf, gradeOf, typeAheadMatches } from "$lib/blanks";
 
 /** `empty` means the store has no readable Article. */
 export type PracticePhase = "loading" | "empty" | "answering" | "graded" | "failed";
@@ -46,27 +46,45 @@ export type PracticeSession = {
     readonly active: number;
     /** The Blanks whose Explanation is shown, in order. */
     readonly openExplanations: readonly number[];
+    /**
+     * The letters typed on the active Blank, empty when none. Cleared by every
+     * command that moves, chooses by key, submits or starts over.
+     */
+    readonly typed: string;
 
     /** Loads the first Sentence, unless one was loaded already. Does nothing once the session has started. */
     start(): Promise<void>;
-    /** Only while answering or graded, and only for a Blank of `current`. */
+    /** Only while answering or graded, and only for a Blank of `current`. Clears `typed`. */
     activate(blank: number): void;
-    /** Only while answering or graded. Moves the active Blank by `step`, staying put at either end. */
+    /** Only while answering or graded. Moves the active Blank by `step`, staying put at either end. Clears `typed`. */
     move(step: 1 | -1): void;
     /** Only while answering, and only for one of the active Blank's Candidate forms. */
     choose(form: string): void;
     /**
      * Only while answering, and only for a number that has a Candidate form.
      * Chooses the active Blank's n-th Candidate form, counting from 1, then
-     * moves on to the next Blank, if there is one.
+     * moves on to the next Blank, if there is one. Clears `typed`.
      */
     chooseNth(n: number): void;
     /**
      * Only while answering. Changes the active Blank's choice to the next or
      * previous Candidate form, wrapping around. With no choice, 1 gives the
-     * first and -1 the last.
+     * first and -1 the last. Clears `typed`.
      */
     cycle(step: 1 | -1): void;
+    /**
+     * Only while answering. Adds `letter` to `typed` and chooses the first
+     * Candidate form, in file order, that starts or ends with them, ignoring
+     * case. A letter that would leave no match is ignored. Never moves on.
+     */
+    type(letter: string): void;
+    /**
+     * Only while answering. Drops the last typed letter and chooses the first
+     * match again; with nothing left typed, the choice stays.
+     */
+    erase(): void;
+    /** Only while answering. Clears `typed`, keeping the choice. */
+    clearTyped(): void;
     /**
      * Only while answering, even with Blanks unanswered. Opens the Explanation
      * of every wrong Blank and activates the first of them. Marks the Sentence
@@ -87,6 +105,7 @@ export function createPracticeSession({ store, report }: PracticeSessionDeps): P
     let answers = $state.raw<(string | null)[]>([]);
     let active = $state(0);
     let openExplanations = $state.raw<number[]>([]);
+    let typed = $state("");
 
     const blanks = $derived<Blank[]>(current === null ? [] : blanksOf(current.sentence));
     const grades = $derived<Grade[] | null>(
@@ -108,6 +127,7 @@ export function createPracticeSession({ store, report }: PracticeSessionDeps): P
         answers = blanks.map(() => null);
         active = 0;
         openExplanations = [];
+        typed = "";
         phase = "answering";
     }
 
@@ -147,6 +167,7 @@ export function createPracticeSession({ store, report }: PracticeSessionDeps): P
     function activate(blank: number) {
         if (!working() || !Number.isInteger(blank) || blank < 0 || blank >= blanks.length) return;
         active = blank;
+        typed = "";
     }
 
     function move(step: 1 | -1) {
@@ -172,11 +193,32 @@ export function createPracticeSession({ store, report }: PracticeSessionDeps): P
         const chosen = answers[active];
         const at = chosen === null ? (step > 0 ? -1 : 0) : candidates.indexOf(chosen);
         choose(candidates[(at + step + candidates.length) % candidates.length]);
+        typed = "";
+    }
+
+    function type(letter: string) {
+        if (phase !== "answering") return;
+        const [first] = typeAheadMatches(blanks[active], typed + letter);
+        if (first === undefined) return;
+        typed += letter;
+        choose(first);
+    }
+
+    function erase() {
+        if (phase !== "answering" || typed === "") return;
+        typed = typed.slice(0, -1);
+        if (typed !== "") choose(typeAheadMatches(blanks[active], typed)[0]);
+    }
+
+    function clearTyped() {
+        if (phase !== "answering") return;
+        typed = "";
     }
 
     async function submit() {
         if (phase !== "answering" || current === null) return;
         phase = "graded";
+        typed = "";
         const wrong = (grades ?? []).flatMap((grade, b) => (grade === "wrong" ? [b] : []));
         openExplanations = wrong;
         if (wrong.length > 0) {
@@ -217,12 +259,18 @@ export function createPracticeSession({ store, report }: PracticeSessionDeps): P
         get openExplanations() {
             return openExplanations;
         },
+        get typed() {
+            return typed;
+        },
         start,
         activate,
         move,
         choose,
         chooseNth,
         cycle,
+        type,
+        erase,
+        clearTyped,
         submit,
         reset,
         newSentence,

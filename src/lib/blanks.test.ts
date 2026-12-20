@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Blank, gradeOf } from "$lib/blanks";
+import { type Blank, gradeOf, typeAheadMatches } from "$lib/blanks";
 
 const blank = (observed: string, correct: Blank["correct"], candidates: string[]): Blank => ({
     observed,
@@ -25,5 +25,49 @@ describe("gradeOf", () => {
         ["a name inherited by every object", "constructor", "wrong"],
     ] as const)("grades %s", (_name, form, verdict) => {
         expect(gradeOf(WEGEN, form)).toBe(verdict);
+    });
+});
+
+describe("typeAheadMatches", () => {
+    const ADJ = blank("europäischen", { europäischen: "standard" }, [
+        "europäischer",
+        "europäische",
+        "europäisches",
+        "europäischen",
+        "europäischem",
+    ]);
+    const ART = blank("dem", { dem: "standard" }, ["der", "die", "das", "den", "dem", "des"]);
+
+    it("matches every Candidate form for no typed letters", () => {
+        expect(typeAheadMatches(ART, "")).toEqual(ART.candidates);
+    });
+
+    it("matches forms that start with the typed letters", () => {
+        expect(typeAheadMatches(ART, "di")).toEqual(["die"]);
+    });
+
+    it("matches forms that end with the typed letters", () => {
+        expect(typeAheadMatches(ADJ, "en")).toEqual(["europäischen"]);
+        expect(typeAheadMatches(ADJ, "m")).toEqual(["europäischem"]);
+    });
+
+    it("keeps file order across start and end matches", () => {
+        // "e" ends "die" and starts nothing, "d" starts every article
+        expect(typeAheadMatches(ADJ, "e")).toEqual(ADJ.candidates);
+        expect(typeAheadMatches(ART, "e")).toEqual(["die"]);
+        expect(typeAheadMatches(ART, "s")).toEqual(["das", "des"]);
+    });
+
+    it("ignores case", () => {
+        expect(typeAheadMatches(ART, "DE")).toEqual(["der", "den", "dem", "des"]);
+        const noun = blank("Herzen", { Herzen: "standard" }, ["Herz", "Herzen", "Herzens"]);
+        expect(typeAheadMatches(noun, "h")).toEqual(noun.candidates);
+        expect(typeAheadMatches(noun, "NS")).toEqual(["Herzens"]);
+    });
+
+    it("matches nothing when no form starts or ends with the typed letters", () => {
+        expect(typeAheadMatches(ART, "x")).toEqual([]);
+        expect(typeAheadMatches(ART, "ie")).toEqual(["die"]);
+        expect(typeAheadMatches(ART, "iex")).toEqual([]);
     });
 });

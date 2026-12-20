@@ -6,7 +6,7 @@
     import * as Kbd from "$lib/components/ui/kbd/index.js";
     import * as Popover from "$lib/components/ui/popover/index.js";
     import { toast } from "svelte-sonner";
-    import { type Blank, isBlank } from "$lib/blanks";
+    import { type Blank, isBlank, typeAheadMatches } from "$lib/blanks";
     import { type Grade, type PracticePhase, type PracticeSession } from "$lib/practice.svelte.js";
     import { type ButtonCommand, type PracticeCommand, commandFor, isMac, shortcutKeys } from "$lib/shortcuts";
 
@@ -29,6 +29,12 @@
                 return session.cycle(command.step);
             case "chooseNth":
                 return session.chooseNth(command.n);
+            case "type":
+                return session.type(command.letter);
+            case "erase":
+                return session.erase();
+            case "clearTyped":
+                return session.clearTyped();
         }
     }
 
@@ -38,8 +44,9 @@
         // A focused command button keeps Enter for itself, as keyboard users expect.
         if (command.name === "submit" && event.target instanceof HTMLButtonElement) return;
         event.preventDefault();
-        // Held arrows may repeat; a held Enter or digit must not run twice.
-        if (event.repeat && command.name !== "move" && command.name !== "cycle") return;
+        // Held arrows and a held Backspace may repeat; a held Enter, digit or letter must not run twice.
+        const repeats = command.name === "move" || command.name === "cycle" || command.name === "erase";
+        if (event.repeat && !repeats) return;
         run(command);
     }
 
@@ -179,15 +186,21 @@
             onmousedown={(event) => event.preventDefault()}
         >
             <Command.Root shouldFilter={false} bind:value={() => choice ?? "", () => {}}>
+                {@const typed = dropdown ? session.typed : ""}
                 <Command.List>
-                    {#each blank.candidates as form, n}
-                        <Command.Item value={form} onSelect={() => session.choose(form)}>
-                            {form}
-                            {#if n < 9}
-                                <Command.Shortcut>{n + 1}</Command.Shortcut>
-                            {/if}
-                        </Command.Item>
-                    {/each}
+                    <!-- The typed letters head the list while there are any. -->
+                    <Command.Group heading={typed || undefined}>
+                        {#each typeAheadMatches(blank, typed) as form (form)}
+                            <!-- Numbered by its place among all Candidate forms, so the keys stay the same. -->
+                            {@const n = blank.candidates.indexOf(form) + 1}
+                            <Command.Item value={form} onSelect={() => session.choose(form)}>
+                                {form}
+                                {#if n <= 9}
+                                    <Command.Shortcut>{n}</Command.Shortcut>
+                                {/if}
+                            </Command.Item>
+                        {/each}
+                    </Command.Group>
                 </Command.List>
             </Command.Root>
         </Popover.Content>

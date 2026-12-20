@@ -317,6 +317,131 @@ describe("Practice session", () => {
         });
     });
 
+    describe("type-ahead", () => {
+        it("chooses the first form, in file order, that starts or ends with the typed letters", async () => {
+            const t = await setup("dem");
+            const session = t.session();
+            await session.start();
+            expect(session.typed).toBe("");
+            session.type("d");
+            expect(session.typed).toBe("d");
+            expect(session.answers).toEqual(["den"]);
+            session.type("E");
+            session.type("m");
+            expect(session.typed).toBe("dEm");
+            expect(session.answers).toEqual(["dem"]);
+        });
+
+        it("matches the ending alone", async () => {
+            const t = await setup("dem");
+            const session = t.session();
+            await session.start();
+            session.type("s");
+            expect(session.answers).toEqual(["des"]);
+        });
+
+        it("ignores a letter that would leave no match", async () => {
+            const t = await setup("dem");
+            const session = t.session();
+            await session.start();
+            session.type("m");
+            session.type("x");
+            expect(session.typed).toBe("m");
+            expect(session.answers).toEqual(["dem"]);
+            session.type("q");
+            expect(session.typed).toBe("m");
+        });
+
+        it("does not move on after a unique match", async () => {
+            const t = await setup("wegen");
+            const session = t.session();
+            await session.start();
+            session.type("s");
+            expect(session.answers).toEqual(["des", null, null]);
+            expect(session.active).toBe(0);
+        });
+
+        it("erases the last letter and chooses the first match again", async () => {
+            const t = await setup("dem");
+            const session = t.session();
+            await session.start();
+            session.type("d");
+            session.type("e");
+            session.type("s");
+            expect(session.answers).toEqual(["des"]);
+            session.erase();
+            expect(session.typed).toBe("de");
+            expect(session.answers).toEqual(["den"]);
+        });
+
+        it("keeps the choice when erasing the last typed letter", async () => {
+            const t = await setup("dem");
+            const session = t.session();
+            await session.start();
+            session.type("s");
+            session.erase();
+            expect(session.typed).toBe("");
+            expect(session.answers).toEqual(["des"]);
+            session.erase();
+            expect(session.answers).toEqual(["des"]);
+        });
+
+        it.each([
+            ["activate", (s: PracticeSession) => s.activate(1)],
+            ["move", (s: PracticeSession) => s.move(1)],
+            ["cycle", (s: PracticeSession) => s.cycle(1)],
+            ["chooseNth", (s: PracticeSession) => s.chooseNth(1)],
+            ["clearTyped", (s: PracticeSession) => s.clearTyped()],
+            ["submit", (s: PracticeSession) => void s.submit()],
+            ["reset", (s: PracticeSession) => s.reset()],
+        ])("is cleared by %s", async (_name, command) => {
+            const t = await setup("wegen");
+            const session = t.session();
+            await session.start();
+            session.type("d");
+            command(session);
+            expect(session.typed).toBe("");
+        });
+
+        it("is cleared by a new Sentence", async () => {
+            const t = await setup("wegen", "dem");
+            const session = t.session();
+            await session.start();
+            session.type("d");
+            await session.newSentence();
+            expect(session.typed).toBe("");
+        });
+
+        it("keeps the choice when the typed letters are cleared", async () => {
+            const t = await setup("dem");
+            const session = t.session();
+            await session.start();
+            session.type("s");
+            session.clearTyped();
+            expect(session.answers).toEqual(["des"]);
+        });
+
+        it("is not cleared by choosing with the mouse", async () => {
+            const t = await setup("dem");
+            const session = t.session();
+            await session.start();
+            session.type("d");
+            session.choose("des");
+            expect(session.typed).toBe("d");
+        });
+
+        it("does nothing while graded", async () => {
+            const t = await setup("dem");
+            const session = t.session();
+            await session.start();
+            await session.submit();
+            session.type("d");
+            session.erase();
+            expect(session.typed).toBe("");
+            expect(session.answers).toEqual([null]);
+        });
+    });
+
     describe("submitting", () => {
         it("grades standard, marked and wrong forms", async () => {
             const t = await setup("wegen");
@@ -640,6 +765,9 @@ describe("Practice session", () => {
             session.choose("dem");
             session.cycle(1);
             session.chooseNth(1);
+            session.type("d");
+            session.erase();
+            session.clearTyped();
             session.reset();
             await session.submit();
         }
@@ -656,6 +784,7 @@ describe("Practice session", () => {
             await loads.calls[0].release();
             expect(session.answers).toEqual([null, null, null]);
             expect(session.active).toBe(0);
+            expect(session.typed).toBe("");
         });
 
         it("do nothing while empty", async () => {

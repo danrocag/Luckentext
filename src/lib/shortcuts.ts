@@ -9,7 +9,10 @@ export type PracticeCommand =
     | { name: "newSentence" }
     | { name: "move"; step: 1 | -1 }
     | { name: "cycle"; step: 1 | -1 }
-    | { name: "chooseNth"; n: number };
+    | { name: "chooseNth"; n: number }
+    | { name: "type"; letter: string }
+    | { name: "erase" }
+    | { name: "clearTyped" };
 
 /** The commands that have a button. */
 export type ButtonCommand = "submit" | "reset" | "newSentence";
@@ -22,6 +25,11 @@ export function commandFor(press: KeyPress, mac: boolean): PracticeCommand | nul
     if (press.isComposing || press.altKey) return null;
     const modifier = mac ? press.metaKey && !press.ctrlKey : press.ctrlKey && !press.metaKey;
     const plain = !press.metaKey && !press.ctrlKey && !press.shiftKey;
+
+    // A letter types with or without Shift: capitals match case-insensitively.
+    if (!press.metaKey && !press.ctrlKey && /^\p{L}$/u.test(press.key)) {
+        return { name: "type", letter: press.key };
+    }
 
     if (modifier && !press.shiftKey) {
         if (press.key === "Enter") return { name: "newSentence" };
@@ -40,6 +48,10 @@ export function commandFor(press: KeyPress, mac: boolean): PracticeCommand | nul
             return { name: "cycle", step: -1 };
         case "ArrowDown":
             return { name: "cycle", step: 1 };
+        case "Backspace":
+            return { name: "erase" };
+        case "Escape":
+            return { name: "clearTyped" };
     }
     if (/^[1-9]$/.test(press.key)) return { name: "chooseNth", n: Number(press.key) };
     return null;

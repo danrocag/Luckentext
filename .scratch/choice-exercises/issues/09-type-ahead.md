@@ -1,6 +1,6 @@
 # Type-ahead
 
-Status: ready-for-agent
+Status: closed
 Blocked by: 08 (implemented)
 
 ## What

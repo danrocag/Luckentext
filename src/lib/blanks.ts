@@ -68,3 +68,15 @@ export function gradeOf(blank: Blank, form: string | null): Verdict | "wrong" {
     if (form === null || !Object.hasOwn(blank.correct, form)) return "wrong";
     return blank.correct[form];
 }
+
+/**
+ * The Candidate forms that start or end with `typed`, ignoring case, in file
+ * order. Every form matches when nothing is typed.
+ */
+export function typeAheadMatches(blank: Blank, typed: string): string[] {
+    const letters = typed.toLowerCase();
+    return blank.candidates.filter((form) => {
+        const lower = form.toLowerCase();
+        return lower.startsWith(letters) || lower.endsWith(letters);
+    });
+}
