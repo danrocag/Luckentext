@@ -689,11 +689,13 @@ describe("Practice session", () => {
             const t = await setup("dem");
             const session = t.session();
             await session.start();
+            session.type("d");
             await t.damage();
             await session.newSentence();
             expect(session.phase).toBe("empty");
             expect(session.current).toBeNull();
             expect(session.answers).toEqual([]);
+            expect(session.typed).toBe("");
             expect(t.report).not.toHaveBeenCalled();
         });
     });

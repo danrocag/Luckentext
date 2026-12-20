@@ -6,8 +6,8 @@
     import * as Kbd from "$lib/components/ui/kbd/index.js";
     import * as Popover from "$lib/components/ui/popover/index.js";
     import { toast } from "svelte-sonner";
-    import { type Blank, isBlank, typeAheadMatches } from "$lib/blanks";
-    import { type Grade, type PracticePhase, type PracticeSession } from "$lib/practice.svelte.js";
+    import { type Blank, type Grade, isBlank, typeAheadMatches } from "$lib/blanks";
+    import { type PracticePhase, type PracticeSession } from "$lib/practice.svelte.js";
     import { type ButtonCommand, type PracticeCommand, commandFor, isMac, shortcutKeys } from "$lib/shortcuts";
 
     let { session }: { session: PracticeSession } = $props();
@@ -62,7 +62,7 @@
         );
     });
 
-    /** A Blank's slot is as wide as its longest Candidate form. */
+    /** A Blank is as wide as its longest Candidate form. */
     const widthOf = (blank: Blank) => `${Math.max(...blank.candidates.map((form) => form.length)) + 1}ch`;
 
     const gradeClass: Record<Grade, string> = {
@@ -140,30 +140,34 @@
     </Card.Root>
 {/snippet}
 
-{#snippet slot(blank: Blank, b: number)}
+{#snippet blankChoice(blank: Blank, b: number)}
     {@const grade = session.grades?.[b]}
     {@const choice = session.answers[b]}
-    {@const dropdown = session.phase === "answering" && session.active === b}
+    {@const dropdownOpen = session.phase === "answering" && session.active === b}
     <!-- Controlled by the session: the active Blank's dropdown is always open while answering. -->
-    <Popover.Root bind:open={() => dropdown, () => {}}>
+    <Popover.Root bind:open={() => dropdownOpen, () => {}}>
         <Popover.Trigger>
             {#snippet child({ props })}
                 <!-- Never focused, so that Enter always reaches the Sentence's shortcuts. -->
-                <button
+                <Button
                     {...props}
-                    type="button"
+                    variant="ghost"
                     tabindex={-1}
                     onmousedown={(event) => event.preventDefault()}
-                    style:min-width={widthOf(blank)}
+                    style="min-width: {widthOf(blank)}"
                     class={[
-                        "relative mx-0.5 rounded-t border-b-4 px-1 text-center align-baseline",
+                        "relative mx-0.5 h-auto rounded-none rounded-t border-0 border-b-4 px-1 py-0 align-baseline font-serif text-2xl font-normal",
                         grade ? gradeClass[grade] : choice === null ? "border-muted-foreground/40" : "border-primary",
                         session.active === b && "bg-primary/10 ring-2 ring-primary",
                     ]}
                     onclick={() => onBlankClick(b)}
                 >
                     {#if grade === "wrong"}
-                        <s class="text-muted-foreground">{choice ?? "—"}</s>
+                        {#if choice === null}
+                            <span class="text-muted-foreground">—</span>
+                        {:else}
+                            <s class="text-muted-foreground">{choice}</s>
+                        {/if}
                         {blank.observed}
                     {:else}
                         {choice ?? "\u00a0"}
@@ -175,7 +179,7 @@
                             >markiert</Badge
                         >
                     {/if}
-                </button>
+                </Button>
             {/snippet}
         </Popover.Trigger>
         <!-- The dropdown never takes focus, so the keys keep going to the Sentence. -->
@@ -191,7 +195,7 @@
             onmousedown={(event) => event.preventDefault()}
         >
             <Command.Root shouldFilter={false} bind:value={() => choice ?? "", () => {}}>
-                {@const typed = dropdown ? session.typed : ""}
+                {@const typed = dropdownOpen ? session.typed : ""}
                 <Command.List>
                     <!-- The typed letters head the list while there are any. -->
                     <Command.Group heading={typed || undefined}>
@@ -219,7 +223,7 @@
                 {#if "text" in piece}
                     <span class="whitespace-pre-wrap">{piece.text}</span>
                 {:else}
-                    {@render slot(piece.blank, piece.b)}
+                    {@render blankChoice(piece.blank, piece.b)}
                     {#if session.openExplanations.includes(piece.b)}
                         {@render explanation(piece.blank, piece.b)}
                     {/if}

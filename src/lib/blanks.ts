@@ -8,6 +8,9 @@ export const VerdictSchema = z.enum(["standard", "marked"], 'a Verdict must be "
 /** The status of a correct Candidate form. A Distractor has none. */
 export type Verdict = z.infer<typeof VerdictSchema>;
 
+/** How a choice for a Blank is graded: its Verdict, or wrong for a Distractor or no choice. */
+export type Grade = Verdict | "wrong";
+
 const NOT_FORMS = "its candidate forms are missing or are not a list of text";
 
 const NOT_STEPS = "its explanation is missing or is not a list of text";
@@ -64,7 +67,7 @@ export function blanksOf(sentence: Sentence): Blank[] {
 }
 
 /** `null` is no choice, which is wrong. */
-export function gradeOf(blank: Blank, form: string | null): Verdict | "wrong" {
+export function gradeOf(blank: Blank, form: string | null): Grade {
     if (form === null || !Object.hasOwn(blank.correct, form)) return "wrong";
     return blank.correct[form];
 }

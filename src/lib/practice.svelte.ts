@@ -4,16 +4,13 @@
 // renders the state and calls the commands.
 
 import type { ArticleStore, SentenceRef } from "$lib/articles";
-import { type Blank, type Sentence, type Verdict, blanksOf, gradeOf, typeAheadMatches } from "$lib/blanks";
+import { type Blank, type Grade, type Sentence, blanksOf, gradeOf, typeAheadMatches } from "$lib/blanks";
 
 /** `empty` means the store has no readable Article. */
 export type PracticePhase = "loading" | "empty" | "answering" | "graded" | "failed";
 
 /** The Sentence being practised, with the ref it was read from. */
 export type PracticeSentence = { readonly ref: SentenceRef; readonly sentence: Sentence };
-
-/** How one Blank's choice was graded. */
-export type Grade = Verdict | "wrong";
 
 export type PracticeSessionDeps = {
     store: Pick<ArticleStore, "randomSentence" | "getSentence" | "markCompleted">;
@@ -144,9 +141,7 @@ export function createPracticeSession({ store, report }: PracticeSessionDeps): P
             if (token !== loadToken) return;
             if (ref === null) {
                 current = null;
-                answers = [];
-                active = 0;
-                openExplanations = [];
+                clear();
                 phase = "empty";
                 return;
             }

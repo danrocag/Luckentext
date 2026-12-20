@@ -2,13 +2,16 @@
 // plus the `completed` list the store owns.
 
 import { z } from "zod";
-import { PieceSchema, isBlank } from "$lib/blanks";
+import { type Piece, PieceSchema, isBlank } from "$lib/blanks";
 
 const NOT_TEXT = "it is missing or is not text";
 
 const OLD_FORMAT = "this file is in an old format and must be regenerated with the Declension Analyzer";
 
 const NOT_COMPLETED = "it is not a list of sentence numbers";
+
+/** Where the Blank comes among the options of `PieceSchema`, a union of text and Blank. */
+const BLANK_OPTION = 1;
 
 export const SentenceSchema = z
     .array(PieceSchema, "it is not a list of text and Blanks")
@@ -65,13 +68,13 @@ function reasonOf(issue: z.core.$ZodIssue, input: unknown): string {
 
     // A Blank that is an object but fails its own checks comes as a union
     // issue holding the Blank's issue; anything else is not a piece at all.
-    const blankIssue = issue.code === "invalid_union" ? issue.errors[1]?.[0] : issue;
+    const blankIssue = issue.code === "invalid_union" ? issue.errors[BLANK_OPTION]?.[0] : issue;
     if (blankIssue === undefined || blankIssue.path.length === 0 && issue.code === "invalid_union") {
         return `${where}: piece ${piece + 1} is neither text nor a Blank`;
     }
     // Every piece before the first problem is valid, so each non-text one is a Blank.
-    const pieces = (input as { sentences: unknown[][] }).sentences[sentence];
-    const blank = pieces.slice(0, piece).filter((p) => typeof p !== "string").length + 1;
+    const pieces = (input as { sentences: Piece[][] }).sentences[sentence];
+    const blank = pieces.slice(0, piece).filter(isBlank).length + 1;
     return `${where}, Blank ${blank}: ${blankIssue.message}`;
 }
 
