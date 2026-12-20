@@ -8,25 +8,39 @@
     import { toast } from "svelte-sonner";
     import { type Blank, isBlank } from "$lib/blanks";
     import { type Grade, type PracticePhase, type PracticeSession } from "$lib/practice.svelte.js";
-    import { type PracticeCommand, commandFor, isMac, shortcutKeys } from "$lib/shortcuts";
+    import { type ButtonCommand, type PracticeCommand, commandFor, isMac, shortcutKeys } from "$lib/shortcuts";
 
     let { session }: { session: PracticeSession } = $props();
 
     const mac = isMac(navigator.userAgent);
     const keys = shortcutKeys(mac);
-    const run: Record<PracticeCommand, () => void> = {
-        submit: () => session.submit(),
-        reset: () => session.reset(),
-        newSentence: () => session.newSentence(),
-    };
+    /** Shared by the keys and the buttons. */
+    function run(command: PracticeCommand) {
+        switch (command.name) {
+            case "submit":
+                return void session.submit();
+            case "reset":
+                return session.reset();
+            case "newSentence":
+                return void session.newSentence();
+            case "move":
+                return session.move(command.step);
+            case "cycle":
+                return session.cycle(command.step);
+            case "chooseNth":
+                return session.chooseNth(command.n);
+        }
+    }
 
     function onkeydown(event: KeyboardEvent) {
         const command = commandFor(event, mac);
         if (command === null) return;
-        // A focused button keeps Enter for itself, as keyboard users expect.
-        if (command === "submit" && event.target instanceof HTMLButtonElement) return;
+        // A focused command button keeps Enter for itself, as keyboard users expect.
+        if (command.name === "submit" && event.target instanceof HTMLButtonElement) return;
         event.preventDefault();
-        if (!event.repeat) run[command]();
+        // Held arrows may repeat; a held Enter or digit must not run twice.
+        if (event.repeat && command.name !== "move" && command.name !== "cycle") return;
+        run(command);
     }
 
     /** The pieces of the current Sentence, each Blank with its index among the Blanks. */
@@ -71,13 +85,13 @@
 
 <svelte:window {onkeydown} />
 
-{#snippet commandButton(command: PracticeCommand, label: string, unavailable = false)}
+{#snippet commandButton(command: ButtonCommand, label: string, unavailable = false)}
     <!-- An unavailable command stays clickable, so that it can say why. -->
     <Button
         variant="outline"
         class={["flex-auto", unavailable && "opacity-50"]}
         aria-disabled={unavailable}
-        onclick={run[command]}
+        onclick={() => run({ name: command })}
     >
         {label}
         <Kbd.Group>
@@ -166,9 +180,12 @@
         >
             <Command.Root shouldFilter={false} bind:value={() => choice ?? "", () => {}}>
                 <Command.List>
-                    {#each blank.candidates as form}
+                    {#each blank.candidates as form, n}
                         <Command.Item value={form} onSelect={() => session.choose(form)}>
                             {form}
+                            {#if n < 9}
+                                <Command.Shortcut>{n + 1}</Command.Shortcut>
+                            {/if}
                         </Command.Item>
                     {/each}
                 </Command.List>

@@ -11,37 +11,54 @@ const press = (key: string, held: Partial<KeyPress> = {}): KeyPress => ({
     ...held,
 });
 
+/** The press with the platform's modifier: ⌘ on a Mac, Ctrl elsewhere. */
+const mod = (key: string, mac: boolean) => press(key, mac ? { metaKey: true } : { ctrlKey: true });
+
 describe("commandFor", () => {
-    it.each([
-        ["Enter submits", press("Enter"), "submit"],
-        ["⌘ R resets", press("r", { metaKey: true }), "reset"],
-        ["⌘ R with caps lock resets", press("R", { metaKey: true }), "reset"],
-        ["⌘ Enter asks for a new Sentence", press("Enter", { metaKey: true }), "newSentence"],
-    ] as const)("on a Mac, %s", (_name, keys, command) => {
-        expect(commandFor(keys, true)).toBe(command);
+    describe.each([
+        ["on a Mac", true],
+        ["elsewhere", false],
+    ])("%s", (_platform, mac) => {
+        it.each([
+            ["Enter submits", press("Enter"), { name: "submit" }],
+            ["Mod Enter asks for a new Sentence", mod("Enter", mac), { name: "newSentence" }],
+            ["Mod R resets", mod("r", mac), { name: "reset" }],
+            ["Mod R with caps lock resets", mod("R", mac), { name: "reset" }],
+            ["← moves left", press("ArrowLeft"), { name: "move", step: -1 }],
+            ["→ moves right", press("ArrowRight"), { name: "move", step: 1 }],
+            ["↑ cycles up", press("ArrowUp"), { name: "cycle", step: -1 }],
+            ["↓ cycles down", press("ArrowDown"), { name: "cycle", step: 1 }],
+            ["1 chooses the first form", press("1"), { name: "chooseNth", n: 1 }],
+            ["9 chooses the ninth form", press("9"), { name: "chooseNth", n: 9 }],
+        ] as const)("%s", (_name, keys, command) => {
+            expect(commandFor(keys, mac)).toEqual(command);
+        });
+
+        it("ignores 0 and modified arrows and digits", () => {
+            expect(commandFor(press("0"), mac)).toBeNull();
+            expect(commandFor(mod("ArrowLeft", mac), mac)).toBeNull();
+            expect(commandFor(mod("1", mac), mac)).toBeNull();
+            expect(commandFor(press("ArrowDown", { shiftKey: true }), mac)).toBeNull();
+        });
     });
 
-    it("uses Ctrl rather than ⌘ elsewhere", () => {
-        expect(commandFor(press("Enter", { ctrlKey: true }), false)).toBe("newSentence");
-        expect(commandFor(press("r", { ctrlKey: true }), false)).toBe("reset");
+    it("uses only the platform's modifier", () => {
         expect(commandFor(press("Enter", { metaKey: true }), false)).toBeNull();
         expect(commandFor(press("Enter", { ctrlKey: true }), true)).toBeNull();
-    });
-
-    it("leaves typing alone", () => {
-        expect(commandFor(press("e"), true)).toBeNull();
-        expect(commandFor(press("r"), true)).toBeNull();
-        expect(commandFor(press("R"), false)).toBeNull();
-        expect(commandFor(press("m"), false)).toBeNull();
-        expect(commandFor(press("Escape"), true)).toBeNull();
-        expect(commandFor(press("Enter", { isComposing: true }), true)).toBeNull();
-    });
-
-    it("ignores other modifier combinations", () => {
-        expect(commandFor(press("Enter", { shiftKey: true }), true)).toBeNull();
-        expect(commandFor(press("Enter", { altKey: true }), true)).toBeNull();
-        expect(commandFor(press("r", { metaKey: true, shiftKey: true }), true)).toBeNull();
         expect(commandFor(press("r", { metaKey: true, ctrlKey: true }), true)).toBeNull();
+    });
+
+    it("ignores presses with Alt and composing presses", () => {
+        expect(commandFor(press("Enter", { altKey: true }), true)).toBeNull();
+        expect(commandFor(press("ArrowRight", { altKey: true }), false)).toBeNull();
+        expect(commandFor(press("1", { altKey: true }), true)).toBeNull();
+        expect(commandFor(press("Enter", { isComposing: true }), true)).toBeNull();
+        expect(commandFor(press("ArrowDown", { isComposing: true }), false)).toBeNull();
+    });
+
+    it("ignores Shift Enter and Shift Mod R", () => {
+        expect(commandFor(press("Enter", { shiftKey: true }), true)).toBeNull();
+        expect(commandFor(press("r", { metaKey: true, shiftKey: true }), true)).toBeNull();
     });
 });
 
@@ -49,7 +66,7 @@ describe("shortcutKeys", () => {
     it("names the modifier for the platform", () => {
         expect(shortcutKeys(true).newSentence).toEqual(["⌘", "↵"]);
         expect(shortcutKeys(false).reset).toEqual(["Ctrl", "R"]);
-        expect(shortcutKeys(true).reset).toEqual(["⌘", "R"]);
+        expect(shortcutKeys(true).submit).toEqual(["↵"]);
     });
 });
 

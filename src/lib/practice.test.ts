@@ -199,6 +199,124 @@ describe("Practice session", () => {
         });
     });
 
+    describe("moving between Blanks", () => {
+        it("moves the active Blank by one, staying put at either end", async () => {
+            const t = await setup("wegen");
+            const session = t.session();
+            await session.start();
+            session.move(-1);
+            expect(session.active).toBe(0);
+            session.move(1);
+            session.move(1);
+            expect(session.active).toBe(2);
+            session.move(1);
+            expect(session.active).toBe(2);
+            session.move(-1);
+            expect(session.active).toBe(1);
+        });
+
+        it("still moves while graded", async () => {
+            const t = await setup("wegen");
+            const session = t.session();
+            await session.start();
+            await session.submit();
+            session.move(1);
+            expect(session.active).toBe(1);
+            session.move(-1);
+            session.move(-1);
+            expect(session.active).toBe(0);
+        });
+    });
+
+    describe("cycling through Candidate forms", () => {
+        it("goes down from the first and up from the last when nothing is chosen", async () => {
+            const t = await setup("dem", "dem");
+            const session = t.session();
+            await session.start();
+            session.cycle(1);
+            expect(session.answers).toEqual(["den"]);
+            session.reset();
+            session.cycle(-1);
+            expect(session.answers).toEqual(["des"]);
+        });
+
+        it("wraps within the Candidate list", async () => {
+            const t = await setup("dem");
+            const session = t.session();
+            await session.start();
+            session.choose("des");
+            session.cycle(1);
+            expect(session.answers).toEqual(["den"]);
+            session.cycle(-1);
+            expect(session.answers).toEqual(["des"]);
+            session.cycle(-1);
+            expect(session.answers).toEqual(["dem"]);
+        });
+
+        it("changes only the active Blank's choice and stays on it", async () => {
+            const t = await setup("wegen");
+            const session = t.session();
+            await session.start();
+            session.activate(1);
+            session.cycle(1);
+            expect(session.answers).toEqual([null, "den", null]);
+            expect(session.active).toBe(1);
+        });
+
+        it("does nothing while graded", async () => {
+            const t = await setup("dem");
+            const session = t.session();
+            await session.start();
+            session.choose("den");
+            await session.submit();
+            session.cycle(1);
+            expect(session.answers).toEqual(["den"]);
+        });
+    });
+
+    describe("choosing by number", () => {
+        it("chooses the n-th Candidate form and moves on", async () => {
+            const t = await setup("wegen");
+            const session = t.session();
+            await session.start();
+            session.chooseNth(2);
+            expect(session.answers).toEqual(["dem", null, null]);
+            expect(session.active).toBe(1);
+            session.chooseNth(3);
+            expect(session.answers).toEqual(["dem", "des", null]);
+            expect(session.active).toBe(2);
+        });
+
+        it("chooses and stays on the last Blank", async () => {
+            const t = await setup("wegen");
+            const session = t.session();
+            await session.start();
+            session.activate(2);
+            session.chooseNth(2);
+            expect(session.answers).toEqual([null, null, "ein"]);
+            expect(session.active).toBe(2);
+        });
+
+        it("does nothing for a number with no Candidate form", async () => {
+            const t = await setup("wegen");
+            const session = t.session();
+            await session.start();
+            for (const n of [3, 0, -1, 1.5]) session.chooseNth(n);
+            expect(session.answers).toEqual([null, null, null]);
+            expect(session.active).toBe(0);
+        });
+
+        it("does nothing while graded", async () => {
+            const t = await setup("wegen");
+            const session = t.session();
+            await session.start();
+            await session.submit();
+            session.chooseNth(1);
+            expect(session.answers).toEqual([null, null, null]);
+            expect(session.active).toBe(0);
+        });
+    });
+
     describe("submitting", () => {
         it("grades standard, marked and wrong forms", async () => {
             const t = await setup("wegen");
@@ -518,7 +636,10 @@ describe("Practice session", () => {
         /** Calls every command but `start` and `newSentence`. */
         async function tryAll(session: PracticeSession) {
             session.activate(1);
+            session.move(1);
             session.choose("dem");
+            session.cycle(1);
+            session.chooseNth(1);
             session.reset();
             await session.submit();
         }

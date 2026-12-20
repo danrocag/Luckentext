@@ -1,6 +1,6 @@
 # Choose forms from the keyboard
 
-Status: ready-for-agent
+Status: closed
 Blocked by: 07 (implemented)
 
 ## What

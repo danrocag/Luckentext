@@ -51,8 +51,22 @@ export type PracticeSession = {
     start(): Promise<void>;
     /** Only while answering or graded, and only for a Blank of `current`. */
     activate(blank: number): void;
+    /** Only while answering or graded. Moves the active Blank by `step`, staying put at either end. */
+    move(step: 1 | -1): void;
     /** Only while answering, and only for one of the active Blank's Candidate forms. */
     choose(form: string): void;
+    /**
+     * Only while answering, and only for a number that has a Candidate form.
+     * Chooses the active Blank's n-th Candidate form, counting from 1, then
+     * moves on to the next Blank, if there is one.
+     */
+    chooseNth(n: number): void;
+    /**
+     * Only while answering. Changes the active Blank's choice to the next or
+     * previous Candidate form, wrapping around. With no choice, 1 gives the
+     * first and -1 the last.
+     */
+    cycle(step: 1 | -1): void;
     /**
      * Only while answering, even with Blanks unanswered. Opens the Explanation
      * of every wrong Blank and activates the first of them. Marks the Sentence
@@ -135,9 +149,29 @@ export function createPracticeSession({ store, report }: PracticeSessionDeps): P
         active = blank;
     }
 
+    function move(step: 1 | -1) {
+        activate(Math.min(Math.max(active + step, 0), blanks.length - 1));
+    }
+
     function choose(form: string) {
         if (phase !== "answering" || !blanks[active]?.candidates.includes(form)) return;
         answers = answers.with(active, form);
+    }
+
+    function chooseNth(n: number) {
+        if (phase !== "answering" || !Number.isInteger(n) || n < 1) return;
+        const form = blanks[active]?.candidates[n - 1];
+        if (form === undefined) return;
+        choose(form);
+        move(1);
+    }
+
+    function cycle(step: 1 | -1) {
+        if (phase !== "answering") return;
+        const { candidates } = blanks[active];
+        const chosen = answers[active];
+        const at = chosen === null ? (step > 0 ? -1 : 0) : candidates.indexOf(chosen);
+        choose(candidates[(at + step + candidates.length) % candidates.length]);
     }
 
     async function submit() {
@@ -185,7 +219,10 @@ export function createPracticeSession({ store, report }: PracticeSessionDeps): P
         },
         start,
         activate,
+        move,
         choose,
+        chooseNth,
+        cycle,
         submit,
         reset,
         newSentence,

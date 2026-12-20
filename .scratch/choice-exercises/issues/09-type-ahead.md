@@ -1,7 +1,7 @@
 # Type-ahead
 
 Status: ready-for-agent
-Blocked by: 08
+Blocked by: 08 (implemented)
 
 ## What
 
