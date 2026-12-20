@@ -35,6 +35,10 @@
                 return session.erase();
             case "clearTyped":
                 return session.clearTyped();
+            case "toggleExplanation":
+                return session.toggleExplanation();
+            case "showAllExplanations":
+                return session.showAllExplanations();
         }
     }
 
@@ -69,6 +73,7 @@
 
     function onBlankClick(b: number) {
         session.activate(b);
+        if (session.phase === "graded") session.toggleExplanation();
     }
 
     let previousPhase: PracticePhase | undefined;
@@ -93,7 +98,7 @@
 <svelte:window {onkeydown} />
 
 {#snippet commandButton(command: ButtonCommand, label: string, unavailable = false)}
-    <!-- An unavailable command stays clickable, so that it can say why. -->
+    <!-- Shown as unavailable in the phases where the command does nothing. -->
     <Button
         variant="outline"
         class={["flex-auto", unavailable && "opacity-50"]}
@@ -226,6 +231,7 @@
             {@render commandButton("submit", "Submit")}
             {@render commandButton("reset", "Reset")}
             {@render commandButton("newSentence", "New sentence")}
+            {@render commandButton("showAllExplanations", "All explanations", session.phase !== "graded")}
         </div>
     </div>
 {:else if session.phase === "failed"}

@@ -91,6 +91,10 @@ export type PracticeSession = {
      * completed if no Blank is wrong.
      */
     submit(): Promise<void>;
+    /** Only while graded. Opens the active Blank's Explanation, or closes it if open. */
+    toggleExplanation(): void;
+    /** Only while graded. Opens every Blank's Explanation. */
+    showAllExplanations(): void;
     /** Only while answering or graded. Clears every answer, closes every Explanation and activates the first Blank. */
     reset(): void;
     /** In any phase. Only the latest call's response is applied. */
@@ -232,6 +236,18 @@ export function createPracticeSession({ store, report }: PracticeSessionDeps): P
         }
     }
 
+    function toggleExplanation() {
+        if (phase !== "graded") return;
+        openExplanations = openExplanations.includes(active)
+            ? openExplanations.filter((b) => b !== active)
+            : [...openExplanations, active].sort((a, b) => a - b);
+    }
+
+    function showAllExplanations() {
+        if (phase !== "graded") return;
+        openExplanations = blanks.map((_, b) => b);
+    }
+
     function reset() {
         if (!working()) return;
         clear();
@@ -271,6 +287,8 @@ export function createPracticeSession({ store, report }: PracticeSessionDeps): P
         type,
         erase,
         clearTyped,
+        toggleExplanation,
+        showAllExplanations,
         submit,
         reset,
         newSentence,

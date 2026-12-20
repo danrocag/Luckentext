@@ -24,6 +24,9 @@ describe("commandFor", () => {
             ["Mod Enter asks for a new Sentence", mod("Enter", mac), { name: "newSentence" }],
             ["Mod R resets", mod("r", mac), { name: "reset" }],
             ["Mod R with caps lock resets", mod("R", mac), { name: "reset" }],
+            ["Mod E shows all Explanations", mod("e", mac), { name: "showAllExplanations" }],
+            ["Mod E with caps lock shows all Explanations", mod("E", mac), { name: "showAllExplanations" }],
+            ["Space toggles an Explanation", press(" "), { name: "toggleExplanation" }],
             ["← moves left", press("ArrowLeft"), { name: "move", step: -1 }],
             ["→ moves right", press("ArrowRight"), { name: "move", step: 1 }],
             ["↑ cycles up", press("ArrowUp"), { name: "cycle", step: -1 }],
@@ -71,6 +74,8 @@ describe("commandFor", () => {
         expect(commandFor(press("m", { altKey: true }), false)).toBeNull();
         expect(commandFor(press("µ", { altKey: true }), true)).toBeNull();
         expect(commandFor(press("e", { isComposing: true }), true)).toBeNull();
+        expect(commandFor(press(" ", { isComposing: true }), true)).toBeNull();
+        expect(commandFor(press("e", { metaKey: true, altKey: true }), true)).toBeNull();
         expect(commandFor(press("Enter", { isComposing: true }), true)).toBeNull();
         expect(commandFor(press("ArrowDown", { isComposing: true }), false)).toBeNull();
     });
@@ -78,6 +83,8 @@ describe("commandFor", () => {
     it("ignores Shift Enter and Shift Mod R", () => {
         expect(commandFor(press("Enter", { shiftKey: true }), true)).toBeNull();
         expect(commandFor(press("r", { metaKey: true, shiftKey: true }), true)).toBeNull();
+        expect(commandFor(press("e", { ctrlKey: true, shiftKey: true }), false)).toBeNull();
+        expect(commandFor(press(" ", { metaKey: true }), true)).toBeNull();
     });
 });
 
@@ -86,6 +93,7 @@ describe("shortcutKeys", () => {
         expect(shortcutKeys(true).newSentence).toEqual(["⌘", "↵"]);
         expect(shortcutKeys(false).reset).toEqual(["Ctrl", "R"]);
         expect(shortcutKeys(true).submit).toEqual(["↵"]);
+        expect(shortcutKeys(false).showAllExplanations).toEqual(["Ctrl", "E"]);
     });
 });
 

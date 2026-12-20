@@ -534,6 +534,47 @@ describe("Practice session", () => {
         });
     });
 
+    describe("Explanations after grading", () => {
+        it("opens and closes the active Blank's Explanation", async () => {
+            const t = await setup("wegen");
+            const session = t.session();
+            await session.start();
+            session.choose("des");
+            session.activate(1);
+            session.choose("dem");
+            await session.submit();
+            expect(session.openExplanations).toEqual([2]);
+
+            session.activate(0);
+            session.toggleExplanation();
+            expect(session.openExplanations).toEqual([0, 2]);
+            session.activate(2);
+            session.toggleExplanation();
+            expect(session.openExplanations).toEqual([0]);
+            session.toggleExplanation();
+            expect(session.openExplanations).toEqual([0, 2]);
+        });
+
+        it("opens every Explanation at once", async () => {
+            const t = await setup("wegen");
+            const session = t.session();
+            await session.start();
+            session.choose("des");
+            await session.submit();
+            session.showAllExplanations();
+            expect(session.openExplanations).toEqual([0, 1, 2]);
+        });
+
+        it("does nothing while answering", async () => {
+            const t = await setup("wegen");
+            const session = t.session();
+            await session.start();
+            session.toggleExplanation();
+            session.showAllExplanations();
+            expect(session.openExplanations).toEqual([]);
+        });
+    });
+
     describe("reset", () => {
         it("clears answers, closes Explanations and activates the first Blank", async () => {
             const t = await setup("wegen");
@@ -768,6 +809,8 @@ describe("Practice session", () => {
             session.type("d");
             session.erase();
             session.clearTyped();
+            session.toggleExplanation();
+            session.showAllExplanations();
             session.reset();
             await session.submit();
         }
@@ -808,6 +851,7 @@ describe("Practice session", () => {
             await tryAll(session);
             expect(session.phase).toBe("failed");
             expect(session.active).toBe(0);
+            expect(session.openExplanations).toEqual([]);
             expect(t.store.markCompleted).not.toHaveBeenCalled();
         });
     });

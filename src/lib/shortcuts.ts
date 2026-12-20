@@ -12,10 +12,12 @@ export type PracticeCommand =
     | { name: "chooseNth"; n: number }
     | { name: "type"; letter: string }
     | { name: "erase" }
-    | { name: "clearTyped" };
+    | { name: "clearTyped" }
+    | { name: "toggleExplanation" }
+    | { name: "showAllExplanations" };
 
 /** The commands that have a button. */
-export type ButtonCommand = "submit" | "reset" | "newSentence";
+export type ButtonCommand = "submit" | "reset" | "newSentence" | "showAllExplanations";
 
 export type KeyPress = Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey" | "isComposing">;
 
@@ -34,6 +36,7 @@ export function commandFor(press: KeyPress, mac: boolean): PracticeCommand | nul
     if (modifier && !press.shiftKey) {
         if (press.key === "Enter") return { name: "newSentence" };
         if (press.key.toLowerCase() === "r") return { name: "reset" };
+        if (press.key.toLowerCase() === "e") return { name: "showAllExplanations" };
         return null;
     }
     if (!plain) return null;
@@ -52,6 +55,8 @@ export function commandFor(press: KeyPress, mac: boolean): PracticeCommand | nul
             return { name: "erase" };
         case "Escape":
             return { name: "clearTyped" };
+        case " ":
+            return { name: "toggleExplanation" };
     }
     if (/^[1-9]$/.test(press.key)) return { name: "chooseNth", n: Number(press.key) };
     return null;
@@ -64,6 +69,7 @@ export function shortcutKeys(mac: boolean): Record<ButtonCommand, string[]> {
         submit: ["↵"],
         reset: [modifier, "R"],
         newSentence: [modifier, "↵"],
+        showAllExplanations: [modifier, "E"],
     };
 }
 
