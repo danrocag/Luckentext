@@ -4,21 +4,27 @@
 // renders the state and calls the commands.
 
 import type { ArticleStore, SentenceRef } from "$lib/articles";
-import { isCorrectAnswer, type Word } from "$lib/words";
+import { type Blank, type Sentence, type Verdict, blanksOf, gradeOf } from "$lib/blanks";
 
 /** `empty` means the store has no readable Article. */
 export type PracticePhase = "loading" | "empty" | "answering" | "graded" | "failed";
 
 /** The Sentence being practised, with the ref it was read from. */
-export type PracticeSentence = { readonly ref: SentenceRef; readonly words: Word[] };
+export type PracticeSentence = { readonly ref: SentenceRef; readonly sentence: Sentence };
+
+/** How one Blank's choice was graded. */
+export type Grade = Verdict | "wrong";
 
 export type PracticeSessionDeps = {
     store: Pick<ArticleStore, "randomSentence" | "getSentence" | "markCompleted">;
-    /** Tells the learner that something failed. */
+    /** Tells the learner that a store call failed. */
     report: (message: string) => void;
 };
 
 /**
+ * Blanks are indexed by their position among the Blanks of `current`, not
+ * among its pieces.
+ *
  * Each command does nothing outside the phases listed for it. The async
  * commands resolve once their work has been applied or dropped. They never
  * reject: every failure goes to `report`.
@@ -30,39 +36,49 @@ export type PracticeSession = {
      * the next one loads, so a failed load can return to it.
      */
     readonly current: PracticeSentence | null;
-    /** The learner's answer to each Hole, keyed by the Hole's index in `current.words`. */
-    readonly answers: Readonly<Record<number, string>>;
-    /** Only while graded: one grade per word of `current`, null for a plain word. */
-    readonly grades: readonly (boolean | null)[] | null;
-    /** True while graded with every Hole correct. */
+    /** Per Blank, the chosen Candidate form, or null when none is chosen. */
+    readonly answers: readonly (string | null)[];
+    /** Only while graded: per Blank, its grade. An unanswered Blank is wrong. */
+    readonly grades: readonly Grade[] | null;
+    /** True while graded with no Blank wrong. */
     readonly allCorrect: boolean;
+    /** The Blank that choices go to. */
+    readonly active: number;
+    /** The Blanks whose Explanation is shown, in order. */
+    readonly openExplanations: readonly number[];
 
     /** Loads the first Sentence, unless one was loaded already. Does nothing once the session has started. */
     start(): Promise<void>;
-    /** Only while answering, and only for a Hole of `current`. */
-    setAnswer(index: number, text: string): void;
-    /** Only while answering. Marks the Sentence completed if every Hole is correct. */
+    /** Only while answering or graded, and only for a Blank of `current`. */
+    activate(blank: number): void;
+    /** Only while answering, and only for one of the active Blank's Candidate forms. */
+    choose(form: string): void;
+    /**
+     * Only while answering, even with Blanks unanswered. Opens the Explanation
+     * of every wrong Blank and activates the first of them. Marks the Sentence
+     * completed if no Blank is wrong.
+     */
     submit(): Promise<void>;
-    /** Only while answering or graded. Blanks every answer. */
+    /** Only while answering or graded. Clears every answer, closes every Explanation and activates the first Blank. */
     reset(): void;
     /** In any phase. Only the latest call's response is applied. */
     newSentence(): Promise<void>;
 };
 
 /** Creating a session does no I/O. Call `start()` to load the first Sentence. */
-export function createPracticeSession({
-    store,
-    report,
-}: PracticeSessionDeps): PracticeSession {
+export function createPracticeSession({ store, report }: PracticeSessionDeps): PracticeSession {
     let phase = $state<PracticePhase>("loading");
-    // Replaced whole, never mutated: `current` keeps ref and words together.
+    // Replaced whole, never mutated: `current` keeps ref and Sentence together.
     let current = $state.raw<PracticeSentence | null>(null);
-    let answers = $state.raw<Record<number, string>>({});
+    let answers = $state.raw<(string | null)[]>([]);
+    let active = $state(0);
+    let openExplanations = $state.raw<number[]>([]);
 
-    const grades = $derived(
-        phase === "graded" && current !== null ? grade(current.words, answers) : null,
+    const blanks = $derived<Blank[]>(current === null ? [] : blanksOf(current.sentence));
+    const grades = $derived<Grade[] | null>(
+        phase === "graded" ? blanks.map((blank, b) => gradeOf(blank, answers[b])) : null,
     );
-    const allCorrect = $derived(grades !== null && grades.every((correct) => correct !== false));
+    const allCorrect = $derived(grades !== null && !grades.includes("wrong"));
 
     // Each load takes a fresh token, and a response is applied only while its
     // token is still the latest one.
@@ -71,24 +87,35 @@ export function createPracticeSession({
     // The phase a failed load returns to while there is a Sentence to show.
     let resumePhase: "answering" | "graded" = "answering";
 
+    const working = () => phase === "answering" || phase === "graded";
+
+    /** Back to the start of answering `blanks`. */
+    function clear() {
+        answers = blanks.map(() => null);
+        active = 0;
+        openExplanations = [];
+        phase = "answering";
+    }
+
     async function newSentence() {
         const token = ++loadToken;
-        if (phase === "answering" || phase === "graded") resumePhase = phase;
+        if (working()) resumePhase = phase as "answering" | "graded";
         phase = "loading";
         try {
             const ref = await store.randomSentence();
             if (token !== loadToken) return;
             if (ref === null) {
                 current = null;
-                answers = {};
+                answers = [];
+                active = 0;
+                openExplanations = [];
                 phase = "empty";
                 return;
             }
-            const words = await store.getSentence(ref);
+            const sentence = await store.getSentence(ref);
             if (token !== loadToken) return;
-            current = { ref, words };
-            answers = blankAnswers(words);
-            phase = "answering";
+            current = { ref, sentence };
+            clear();
         } catch (error) {
             if (token !== loadToken) return;
             report(messageOf(error));
@@ -103,15 +130,25 @@ export function createPracticeSession({
         if (loadToken === 0) await newSentence();
     }
 
-    function setAnswer(index: number, text: string) {
-        if (phase !== "answering" || !Object.hasOwn(answers, index)) return;
-        answers = { ...answers, [index]: text };
+    function activate(blank: number) {
+        if (!working() || !Number.isInteger(blank) || blank < 0 || blank >= blanks.length) return;
+        active = blank;
+    }
+
+    function choose(form: string) {
+        if (phase !== "answering" || !blanks[active]?.candidates.includes(form)) return;
+        answers = answers.with(active, form);
     }
 
     async function submit() {
         if (phase !== "answering" || current === null) return;
         phase = "graded";
-        if (!allCorrect) return;
+        const wrong = (grades ?? []).flatMap((grade, b) => (grade === "wrong" ? [b] : []));
+        openExplanations = wrong;
+        if (wrong.length > 0) {
+            active = wrong[0];
+            return;
+        }
         try {
             await store.markCompleted(current.ref);
         } catch (error) {
@@ -120,9 +157,8 @@ export function createPracticeSession({
     }
 
     function reset() {
-        if ((phase !== "answering" && phase !== "graded") || current === null) return;
-        answers = blankAnswers(current.words);
-        phase = "answering";
+        if (!working()) return;
+        clear();
     }
 
     return {
@@ -141,27 +177,19 @@ export function createPracticeSession({
         get allCorrect() {
             return allCorrect;
         },
+        get active() {
+            return active;
+        },
+        get openExplanations() {
+            return openExplanations;
+        },
         start,
-        setAnswer,
+        activate,
+        choose,
         submit,
         reset,
         newSentence,
     };
-}
-
-/** One blank answer per Hole, keyed by the Hole's index in `words`. */
-function blankAnswers(words: Word[]): Record<number, string> {
-    const answers: Record<number, string> = {};
-    words.forEach((word, index) => {
-        if (typeof word !== "string") answers[index] = "";
-    });
-    return answers;
-}
-
-function grade(words: Word[], answers: Readonly<Record<number, string>>): (boolean | null)[] {
-    return words.map((word, index) =>
-        typeof word === "string" ? null : isCorrectAnswer(word, answers[index]),
-    );
 }
 
 /** What the learner is told about a failure. */

@@ -1,7 +1,7 @@
-import { type Word } from "$lib/words";
+import type { Sentence } from "$lib/blanks";
 import { type Article, checkArticle, parseDecl } from "$lib/decl";
 
-export type { Article, ArticleEntry } from "$lib/decl";
+export type { Article } from "$lib/decl";
 
 /** Opaque handle minted by the store. Callers never build or inspect one. */
 export type ArticleRef = string;
@@ -42,7 +42,7 @@ export type ArticleFiles = {
 export type ArticleStore = {
     addArticle(article: Article): Promise<ArticleRef>;
     listArticles(): Promise<{ articles: ArticleMetadata[]; unreadable: number }>;
-    getSentence(ref: SentenceRef): Promise<Word[]>;
+    getSentence(ref: SentenceRef): Promise<Sentence>;
     markCompleted(ref: SentenceRef): Promise<void>;
     randomSentence(): Promise<SentenceRef | null>;
 }
@@ -122,7 +122,7 @@ export function createArticleStore(
         if (!names.includes(ref.article)) throw stale;
         const article = await readArticle(ref.article);
         if (article === null) throw stale;
-        if (!Number.isInteger(ref.index) || ref.index < 0 || ref.index >= article.content.length) {
+        if (!Number.isInteger(ref.index) || ref.index < 0 || ref.index >= article.sentences.length) {
             throw stale;
         }
         return article;
@@ -166,21 +166,21 @@ export function createArticleStore(
                 ref,
                 title: article.title,
                 origin: article.origin,
-                completed:
-                    article.content.filter((entry) => entry.completed).length /
-                    article.content.length,
+                completed: (article.completed?.length ?? 0) / article.sentences.length,
             }));
             return { articles, unreadable };
         },
 
         async getSentence(ref) {
             const article = await resolve(ref);
-            return article.content[ref.index].sentence;
+            return article.sentences[ref.index];
         },
 
         async markCompleted(ref) {
             const article = await resolve(ref);
-            article.content[ref.index].completed = true;
+            const completed = article.completed ?? [];
+            if (completed.includes(ref.index)) return;
+            article.completed = [...completed, ref.index];
             await files.write(ref.article, JSON.stringify(article));
         },
 
@@ -189,7 +189,7 @@ export function createArticleStore(
             if (readable.length === 0) return null;
             const pick = (length: number) => Math.min(Math.floor(random() * length), length - 1);
             const { ref, article } = readable[pick(readable.length)];
-            return { article: ref, index: pick(article.content.length) };
+            return { article: ref, index: pick(article.sentences.length) };
         },
     };
 }

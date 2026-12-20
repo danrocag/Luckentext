@@ -1,92 +1,101 @@
 import { describe, expect, it } from "vitest";
 import { parseDecl } from "$lib/decl";
+import sample from "./sample-mittelalter.json?raw";
 
-const article = (sentence: unknown[], extra: object = {}) =>
-    JSON.stringify({
-        title: "Titel",
-        origin: "Quelle",
-        content: [{ sentence, ...extra }],
-    });
+const blank = (overrides: object = {}) => ({
+    observed: "dem",
+    candidates: ["dem", "den"],
+    correct: { dem: "standard" },
+    explanation: ["„mit“ regiert den Dativ."],
+    ...overrides,
+});
+
+/** A valid Article whose fields are replaced by `fields`. */
+const article = (fields: object = {}) => ({
+    format_version: 1,
+    title: "Titel",
+    origin: "Quelle",
+    sentences: [["Mit ", blank(), " Hund."]],
+    ...fields,
+});
+
+const decl = (fields: object = {}) => JSON.stringify(article(fields));
+
+/** An Article whose second Sentence holds `pieces`. */
+const second = (...pieces: unknown[]) => decl({ sentences: [["Mit ", blank()], pieces] });
 
 describe("parseDecl", () => {
     it("parses a valid Article", () => {
-        const parsed = parseDecl(
-            article(["Mit", { full: "dem", prefix: "de" }], { completed: true }),
-        );
-        expect(parsed).toEqual({
-            ok: true,
-            article: {
-                title: "Titel",
-                origin: "Quelle",
-                content: [
-                    {
-                        sentence: ["Mit", { full: "dem", prefix: "de" }],
-                        completed: true,
-                    },
-                ],
-            },
-        });
+        expect(parseDecl(decl())).toEqual({ ok: true, article: article() });
     });
 
-    it.each([
-        ["invalid JSON", "{"],
-        ["a non-object", "1"],
-        ["a missing title", JSON.stringify({ origin: "Quelle", content: [] })],
-        ["a non-array content", JSON.stringify({ title: "T", origin: "Q", content: 1 })],
-        ["a non-boolean completed", article(["Mit"], { completed: "yes" })],
-        ["a Hole whose full does not start with its prefix", article([{ full: "dem", prefix: "da" }])],
-    ])("rejects %s", (_name, input) => {
-        expect(parseDecl(input).ok).toBe(false);
+    it("parses the Declension Analyzer's sample", () => {
+        const parsed = parseDecl(sample);
+        expect(parsed.ok && parsed.article.title).toBe("Mittelalter");
     });
 
-    it("keeps an Article containing a zero-ending Hole", () => {
-        const hole = { full: "ein", prefix: "ein" };
-        const parsed = parseDecl(article([hole]));
-        expect(parsed.ok && parsed.article.content[0].sentence).toEqual([hole]);
+    it("keeps fields it does not use", () => {
+        const extra = {
+            rejected: { "too short": 150 },
+            sentences: [["Mit ", blank({ lemma: "der", role: "Artikelwort", topics: ["kasus"] }), "."]],
+            future: true,
+        };
+        expect(parseDecl(decl(extra))).toEqual({ ok: true, article: article(extra) });
+    });
+
+    it("accepts an empty explanation, a marked form and a completed list", () => {
+        const fields = {
+            sentences: [
+                ["Wegen ", blank({ observed: "dem", correct: { des: "standard", dem: "marked" }, candidates: ["des", "dem"], explanation: [] })],
+                [blank()],
+            ],
+            completed: [1, 0],
+        };
+        expect(parseDecl(decl(fields)).ok).toBe(true);
     });
 
     describe("the reason an Article is invalid", () => {
-        const sentences = (...content: unknown[]) => JSON.stringify({ title: "T", origin: "Q", content });
-
         it.each([
             ["invalid JSON", "{", "the file is not valid JSON"],
             [
-                "a bad prefix",
-                sentences(
-                    { sentence: ["Guten", "Morgen"] },
-                    { sentence: ["Ich"] },
-                    { sentence: ["Ich", "gehe", "mit", "meinem", { full: "dem", prefix: "da" }] },
-                ),
-                "Sentence 3, word 5: the full word must start with its prefix",
+                "an old prefix-format file",
+                JSON.stringify({ title: "T", origin: "Q", content: [{ sentence: ["Mit", { full: "dem", prefix: "de" }] }] }),
+                "this file is in an old format and must be regenerated with the Declension Analyzer",
             ],
-            ["an empty content", sentences(), "the article has no sentences"],
-            ["a missing content", JSON.stringify({ title: "T", origin: "Q" }), "the article has no list of sentences"],
-            ["a Sentence that is not an object", sentences({ sentence: ["Hallo"] }, 5), "Sentence 2: it has no list of words"],
-            ["a Sentence without words", sentences({}), "Sentence 1: it has no list of words"],
-            ["a missing title", JSON.stringify({ origin: "Q", content: [{ sentence: ["Hallo"] }] }), "title: it is missing or is not text"],
-            ["a non-string origin", JSON.stringify({ title: "T", origin: 3, content: [{ sentence: ["Hallo"] }] }), "origin: it is missing or is not text"],
-            [
-                "a non-boolean completed",
-                sentences({ sentence: ["Hallo"] }, { sentence: ["Hallo"], completed: "yes" }),
-                "Sentence 2: completed must be true or false",
-            ],
-            [
-                "a word that is neither text nor a Hole",
-                sentences({ sentence: ["Hallo", 7] }),
-                "Sentence 1, word 2: a word must be text or a hole with a full word and a prefix",
-            ],
-            [
-                "a Hole without a prefix",
-                sentences({ sentence: [{ full: "dem" }] }),
-                "Sentence 1, word 1: a word must be text or a hole with a full word and a prefix",
-            ],
+            ["another format version", decl({ format_version: 2 }), "format_version: only version 1 is supported"],
+            ["a missing title", decl({ title: undefined }), "title: it is missing or is not text"],
+            ["a non-text origin", decl({ origin: 3 }), "origin: it is missing or is not text"],
+            ["missing sentences", decl({ sentences: undefined }), "the article has no list of sentences"],
+            ["sentences that are not a list", decl({ sentences: {} }), "the article has no list of sentences"],
+            ["no sentences", decl({ sentences: [] }), "the article has no sentences"],
+            ["a Sentence that is not a list", decl({ sentences: [[blank()], "Hallo"] }), "Sentence 2: it is not a list of text and Blanks"],
+            ["a piece that is neither text nor a Blank", second("Mit ", blank(), 7), "Sentence 2: piece 3 is neither text nor a Blank"],
+            ["a null piece", second(null), "Sentence 2: piece 1 is neither text nor a Blank"],
+            ["a Sentence with no Blank", second("Guten Morgen."), "Sentence 2: it has no Blank"],
+            ["a non-text observed form", second(blank(), " und ", blank({ observed: 1 })), "Sentence 2, Blank 2: its observed form is missing or is not text"],
+            ["candidates that are not text", second(blank({ candidates: ["dem", 2] })), "Sentence 2, Blank 1: its candidate forms are missing or are not a list of text"],
+            ["correct that is not a map", second(blank({ correct: ["dem"] })), "Sentence 2, Blank 1: its correct forms are missing or are not a map from forms to Verdicts"],
+            ["an explanation that is not a list", second(blank({ explanation: "Dativ" })), "Sentence 2, Blank 1: its explanation is missing or is not a list of text"],
+            ["fewer than two candidates", second(blank({ candidates: ["dem"] })), "Sentence 2, Blank 1: it has fewer than two candidate forms"],
+            ["repeated candidates", second(blank({ candidates: ["dem", "den", "dem"] })), 'Sentence 2, Blank 1: the candidate form "dem" appears twice'],
+            ["a correct form that is not a candidate", second(blank({ correct: { dem: "standard", des: "marked" } })), 'Sentence 2, Blank 1: the correct form "des" is not a candidate form'],
+            ["an observed form that is not correct", second(blank({ observed: "den" })), 'Sentence 2, Blank 1: the observed form "den" is not a correct form'],
+            ["an unknown Verdict", second(blank({ correct: { dem: "ok" } })), 'Sentence 2, Blank 1: a Verdict must be "standard" or "marked"'],
+            ["completed that is not a list", decl({ completed: true }), "completed: it is not a list of sentence numbers"],
+            ["a completed index out of range", decl({ completed: [1] }), "completed: it is not a list of sentence numbers"],
+            ["a completed index that is not an integer", decl({ completed: [0.5] }), "completed: it is not a list of sentence numbers"],
+            ["a repeated completed index", decl({ sentences: [[blank()], [blank()]], completed: [0, 0] }), "completed: sentence 1 is listed twice"],
         ])("names %s", (_name, input, reason) => {
             expect(parseDecl(input)).toEqual({ ok: false, reason });
         });
 
+        it("counts Blanks, not pieces", () => {
+            const parsed = parseDecl(second("Mit ", blank(), " und ", blank(), " ohne ", blank({ candidates: ["dem"] })));
+            expect(parsed).toEqual({ ok: false, reason: "Sentence 2, Blank 3: it has fewer than two candidate forms" });
+        });
+
         it("reports only the first problem", () => {
-            const parsed = parseDecl(JSON.stringify({ origin: 1, content: [] }));
-            expect(parsed).toEqual({ ok: false, reason: "title: it is missing or is not text" });
+            expect(parseDecl(decl({ title: 1, origin: 2 }))).toEqual({ ok: false, reason: "title: it is missing or is not text" });
         });
 
         it("falls back to a general message for a file that is not an Article at all", () => {

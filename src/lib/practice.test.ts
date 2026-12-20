@@ -1,17 +1,38 @@
 import { describe, expect, it, vi } from "vitest";
 import { type SentenceRef, createArticleStore, createMemoryArticleFiles } from "$lib/articles";
-import { type PracticeSessionDeps, createPracticeSession } from "$lib/practice.svelte.js";
-import type { Hole, Word } from "$lib/words";
+import { type PracticeSession, type PracticeSessionDeps, createPracticeSession } from "$lib/practice.svelte.js";
+import type { Blank, Sentence } from "$lib/blanks";
 
-const hole = (full: string, prefix: string): Hole => ({ full, prefix });
+/** Two Candidate forms, one correct. */
+const EIN: Blank = {
+    observed: "ein",
+    candidates: ["einen", "ein"],
+    correct: { ein: "standard" },
+    explanation: ["„Hund“ ist hier Nominativ."],
+};
+
+/** Three Candidate forms, one correct. */
+const DEM: Blank = {
+    observed: "dem",
+    candidates: ["den", "dem", "des"],
+    correct: { dem: "standard" },
+    explanation: ["„helfen“ regiert den Dativ."],
+};
+
+/** A standard and a marked form. */
+const DES: Blank = {
+    observed: "des",
+    candidates: ["des", "dem"],
+    correct: { des: "standard", dem: "marked" },
+    explanation: ["„wegen“ regiert den Genitiv.", "Der Dativ ist umgangssprachlich."],
+};
 
 /** The Sentences of the one Article every test practises, in order. */
 const SENTENCES = {
-    dem: ["Ich", "helfe", hole("dem", "de"), "Mann"],
-    ein: ["Das", "ist", hole("ein", "ein"), "Hund"],
-    kind: ["Er", "hilft", hole("einem", "ein"), hole("Kind", "Kind")],
-    plain: ["Guten", "Morgen"],
-} satisfies Record<string, Word[]>;
+    dem: ["Ich helfe ", DEM, " Mann."],
+    ein: ["Das ist ", EIN, " Hund."],
+    wegen: ["Wegen ", DES, " Regens bleibt er bei ", DEM, " Freund ", EIN, "mal."],
+} satisfies Record<string, Sentence>;
 
 type Name = keyof typeof SENTENCES;
 const NAMES = Object.keys(SENTENCES) as Name[];
@@ -57,9 +78,10 @@ async function setup(...picks: Name[]) {
     const files = createMemoryArticleFiles();
     const store = createArticleStore(files, () => rolls.shift() ?? 0);
     const article = await store.addArticle({
+        format_version: 1,
         title: "Übungen",
         origin: "Test",
-        content: NAMES.map((name) => ({ sentence: SENTENCES[name] })),
+        sentences: NAMES.map((name) => SENTENCES[name]),
     });
     vi.spyOn(store, "randomSentence");
     vi.spyOn(store, "markCompleted");
@@ -93,13 +115,33 @@ describe("Practice session", () => {
 
             await session.start();
             expect(session.phase).toBe("answering");
-            expect(session.current).toEqual({ ref: t.refOf("dem"), words: SENTENCES.dem });
+            expect(session.current).toEqual({ ref: t.refOf("dem"), sentence: SENTENCES.dem });
+        });
+
+        it("begins with no answers, the first Blank active and no Explanation open", async () => {
+            const t = await setup("wegen");
+            const session = t.session();
+            await session.start();
+            expect(session.answers).toEqual([null, null, null]);
+            expect(session.active).toBe(0);
+            expect(session.openExplanations).toEqual([]);
+            expect(session.grades).toBeNull();
+            expect(session.allCorrect).toBe(false);
         });
 
         it("starts only once", async () => {
             const t = await setup("dem", "ein");
             const session = t.session();
             await session.start();
+            await session.start();
+            expect(t.store.randomSentence).toHaveBeenCalledOnce();
+            expect(session.current?.ref).toEqual(t.refOf("dem"));
+        });
+
+        it("keeps a Sentence loaded before the start", async () => {
+            const t = await setup("dem", "ein");
+            const session = t.session();
+            await session.newSentence();
             await session.start();
             expect(t.store.randomSentence).toHaveBeenCalledOnce();
             expect(session.current?.ref).toEqual(t.refOf("dem"));
@@ -116,153 +158,198 @@ describe("Practice session", () => {
         });
     });
 
-    describe("answering and grading", () => {
-        it("has no grades before a submit, even for a blank zero ending", async () => {
-            const t = await setup("kind");
+    describe("choosing", () => {
+        it("chooses a form for the active Blank", async () => {
+            const t = await setup("wegen");
             const session = t.session();
             await session.start();
-            expect(session.answers).toEqual({ 2: "", 3: "" });
-            expect(session.grades).toBeNull();
-            expect(session.allCorrect).toBe(false);
+            session.choose("dem");
+            expect(session.answers).toEqual(["dem", null, null]);
+            session.choose("des");
+            expect(session.answers).toEqual(["des", null, null]);
         });
 
-        it("grades every Hole and leaves plain words ungraded", async () => {
-            const t = await setup("kind");
+        it("ignores a form that is not one of the active Blank's Candidates", async () => {
+            const t = await setup("wegen");
             const session = t.session();
             await session.start();
-            session.setAnswer(2, "er");
+            session.choose("den"); // a Candidate of the second Blank, not the first
+            expect(session.answers).toEqual([null, null, null]);
+        });
+
+        it("chooses for whichever Blank is activated", async () => {
+            const t = await setup("wegen");
+            const session = t.session();
+            await session.start();
+            session.activate(2);
+            expect(session.active).toBe(2);
+            session.choose("einen");
+            session.activate(1);
+            session.choose("dem");
+            expect(session.answers).toEqual([null, "dem", "einen"]);
+        });
+
+        it("ignores activating a Blank that does not exist", async () => {
+            const t = await setup("wegen");
+            const session = t.session();
+            await session.start();
+            session.activate(1);
+            for (const b of [3, -1, 0.5, Number.NaN]) session.activate(b);
+            expect(session.active).toBe(1);
+        });
+    });
+
+    describe("submitting", () => {
+        it("grades standard, marked and wrong forms", async () => {
+            const t = await setup("wegen");
+            const session = t.session();
+            await session.start();
+            session.choose("dem"); // marked
+            session.activate(1);
+            session.choose("dem"); // standard
+            session.activate(2);
+            session.choose("einen"); // wrong
             await session.submit();
             expect(session.phase).toBe("graded");
-            expect(session.grades).toEqual([null, null, false, true]);
+            expect(session.grades).toEqual(["marked", "standard", "wrong"]);
             expect(session.allCorrect).toBe(false);
             expect(t.store.markCompleted).not.toHaveBeenCalled();
         });
 
-        it("marks the Sentence completed when every Hole is correct", async () => {
-            const t = await setup("kind");
+        it("is allowed with Blanks unanswered, which are wrong", async () => {
+            const t = await setup("wegen");
             const session = t.session();
             await session.start();
-            session.setAnswer(2, "em");
+            session.activate(1);
+            session.choose("dem");
             await session.submit();
-            expect(session.grades).toEqual([null, null, true, true]);
-            expect(session.allCorrect).toBe(true);
-            expect(t.store.markCompleted).toHaveBeenCalledExactlyOnceWith(t.refOf("kind"));
-            expect((await t.store.listArticles()).articles[0].completed).toBe(1 / 4);
+            expect(session.grades).toEqual(["wrong", "standard", "wrong"]);
         });
 
-        it("grades a blank answer as correct only for a zero-ending Hole", async () => {
-            const t = await setup("ein", "dem");
+        it("opens the Explanation of every wrong Blank and activates the first", async () => {
+            const t = await setup("wegen");
             const session = t.session();
             await session.start();
+            session.choose("des");
+            session.activate(2);
             await session.submit();
-            expect(session.grades).toEqual([null, null, true, null]);
-            expect(session.allCorrect).toBe(true);
-
-            await session.newSentence();
-            await session.submit();
-            expect(session.grades).toEqual([null, null, false, null]);
-            expect(session.allCorrect).toBe(false);
+            expect(session.openExplanations).toEqual([1, 2]);
+            expect(session.active).toBe(1);
         });
 
-        it("completes a Sentence with no Holes on submit", async () => {
-            const t = await setup("plain");
+        it("leaves the active Blank and opens nothing when no Blank is wrong", async () => {
+            const t = await setup("wegen");
             const session = t.session();
             await session.start();
-            expect(session.answers).toEqual({});
+            session.choose("dem");
+            session.activate(2);
+            session.choose("ein");
+            session.activate(1);
+            session.choose("dem");
             await session.submit();
-            expect(session.grades).toEqual([null, null]);
-            expect(session.allCorrect).toBe(true);
-            expect(t.store.markCompleted).toHaveBeenCalledExactlyOnceWith(t.refOf("plain"));
+            expect(session.grades).toEqual(["marked", "standard", "standard"]);
+            expect(session.openExplanations).toEqual([]);
+            expect(session.active).toBe(1);
         });
 
-        it("ignores answers to plain words and to indices outside the Sentence", async () => {
+        it("marks the Sentence completed when no Blank is wrong, marked forms included", async () => {
+            const t = await setup("wegen");
+            const session = t.session();
+            await session.start();
+            session.choose("dem");
+            session.activate(1);
+            session.choose("dem");
+            session.activate(2);
+            session.choose("ein");
+            await session.submit();
+            expect(session.allCorrect).toBe(true);
+            expect(t.store.markCompleted).toHaveBeenCalledExactlyOnceWith(t.refOf("wegen"));
+            expect((await t.store.listArticles()).articles[0].completed).toBe(1 / 3);
+        });
+
+        it("keeps the grades and completes only once when submitted again", async () => {
             const t = await setup("dem");
             const session = t.session();
             await session.start();
-            for (const index of [0, 3, 4, -1, 2.5]) session.setAnswer(index, "m");
-            expect(session.answers).toEqual({ 2: "" });
-        });
-    });
-
-    describe("submitting again", () => {
-        it("keeps the grades of the first submit", async () => {
-            // A second submit used to grade every Hole as blank, turning the
-            // correct "em" wrong and the wrong zero ending correct.
-            const t = await setup("kind");
-            const session = t.session();
-            await session.start();
-            session.setAnswer(2, "em");
-            session.setAnswer(3, "e");
+            session.choose("dem");
             await session.submit();
             await session.submit();
-            expect(session.grades).toEqual([null, null, true, false]);
-        });
-
-        it("marks the Sentence completed only once", async () => {
-            const t = await setup("dem");
-            const session = t.session();
-            await session.start();
-            session.setAnswer(2, "m");
-            await session.submit();
-            await session.submit();
+            expect(session.grades).toEqual(["standard"]);
             expect(t.store.markCompleted).toHaveBeenCalledOnce();
         });
 
-        it("ignores answers while graded", async () => {
-            const t = await setup("dem");
+        it("ignores choices while graded, but a Blank can still be activated", async () => {
+            const t = await setup("wegen");
             const session = t.session();
             await session.start();
             await session.submit();
-            session.setAnswer(2, "m");
-            expect(session.answers).toEqual({ 2: "" });
-            expect(session.grades).toEqual([null, null, false, null]);
+            session.activate(2);
+            session.choose("ein");
+            expect(session.active).toBe(2);
+            expect(session.answers).toEqual([null, null, null]);
+            expect(session.grades).toEqual(["wrong", "wrong", "wrong"]);
         });
     });
 
     describe("reset", () => {
-        it("blanks every answer, so the same Sentence can be answered again", async () => {
-            const t = await setup("kind");
+        it("clears answers, closes Explanations and activates the first Blank", async () => {
+            const t = await setup("wegen");
             const session = t.session();
             await session.start();
-            session.setAnswer(2, "er");
-            session.setAnswer(3, "e");
+            session.choose("dem");
+            session.activate(2);
+            session.choose("einen");
             await session.submit();
 
             session.reset();
             expect(session.phase).toBe("answering");
-            expect(session.answers).toEqual({ 2: "", 3: "" });
+            expect(session.answers).toEqual([null, null, null]);
+            expect(session.openExplanations).toEqual([]);
+            expect(session.active).toBe(0);
             expect(session.grades).toBeNull();
             expect(session.allCorrect).toBe(false);
-
-            session.setAnswer(2, "em");
-            await session.submit();
-            expect(session.allCorrect).toBe(true);
-            expect(t.store.markCompleted).toHaveBeenCalledExactlyOnceWith(t.refOf("kind"));
         });
 
-        it("blanks answers while answering", async () => {
+        it("lets the same Sentence be answered again", async () => {
             const t = await setup("dem");
             const session = t.session();
             await session.start();
-            session.setAnswer(2, "n");
+            session.choose("den");
+            await session.submit();
+            session.reset();
+            session.choose("dem");
+            await session.submit();
+            expect(session.allCorrect).toBe(true);
+            expect(t.store.markCompleted).toHaveBeenCalledExactlyOnceWith(t.refOf("dem"));
+        });
+
+        it("clears answers while answering", async () => {
+            const t = await setup("wegen");
+            const session = t.session();
+            await session.start();
+            session.activate(1);
+            session.choose("den");
             session.reset();
             expect(session.phase).toBe("answering");
-            expect(session.answers).toEqual({ 2: "" });
+            expect(session.answers).toEqual([null, null, null]);
+            expect(session.active).toBe(0);
         });
     });
 
     describe("new sentence", () => {
-        it("moves on with blank answers", async () => {
-            const t = await setup("dem", "kind");
+        it("moves on with no answers, the first Blank active and no Explanation open", async () => {
+            const t = await setup("wegen", "dem");
             const session = t.session();
             await session.start();
-            session.setAnswer(2, "m");
+            session.activate(2);
             await session.submit();
 
             await session.newSentence();
             expect(session.phase).toBe("answering");
-            expect(session.current).toEqual({ ref: t.refOf("kind"), words: SENTENCES.kind });
-            expect(session.answers).toEqual({ 2: "", 3: "" });
+            expect(session.current).toEqual({ ref: t.refOf("dem"), sentence: SENTENCES.dem });
+            expect(session.answers).toEqual([null]);
+            expect(session.active).toBe(0);
+            expect(session.openExplanations).toEqual([]);
             expect(session.grades).toBeNull();
         });
 
@@ -277,7 +364,7 @@ describe("Practice session", () => {
             expect(session.current?.ref).toEqual(t.refOf("ein"));
             await loads.calls[0].release(); // the first picks "dem", too late
             expect(session.phase).toBe("answering");
-            expect(session.current).toEqual({ ref: t.refOf("ein"), words: SENTENCES.ein });
+            expect(session.current).toEqual({ ref: t.refOf("ein"), sentence: SENTENCES.ein });
         });
 
         it("is not emptied by an earlier load that found no Article", async () => {
@@ -293,8 +380,8 @@ describe("Practice session", () => {
             expect(session.current?.ref).toEqual(t.refOf("dem"));
         });
 
-        it("keeps ref and words together when reads arrive out of order", async () => {
-            // The words on screen used to come from one Sentence and the ref
+        it("keeps ref and Sentence together when reads arrive out of order", async () => {
+            // The Sentence on screen used to come from one Sentence and the ref
             // from another, so a correct submit marked the wrong Sentence.
             const t = await setup("dem", "ein");
             const reads = held(t.store.getSentence);
@@ -307,9 +394,10 @@ describe("Practice session", () => {
 
             await reads.calls[1].release(); // "ein" is read first
             await reads.calls[0].release(); // then "dem", too late
-            expect(session.current).toEqual({ ref: t.refOf("ein"), words: SENTENCES.ein });
+            expect(session.current).toEqual({ ref: t.refOf("ein"), sentence: SENTENCES.ein });
 
-            await session.submit(); // a blank zero ending is correct
+            session.choose("ein");
+            await session.submit();
             expect(t.store.markCompleted).toHaveBeenCalledExactlyOnceWith(t.refOf("ein"));
         });
 
@@ -321,44 +409,46 @@ describe("Practice session", () => {
             await session.newSentence();
             expect(session.phase).toBe("empty");
             expect(session.current).toBeNull();
-            expect(session.answers).toEqual({});
+            expect(session.answers).toEqual([]);
             expect(t.report).not.toHaveBeenCalled();
         });
     });
 
     describe("a failed load", () => {
         it("is reported and returns to the Sentence being answered", async () => {
-            const t = await setup("kind");
+            const t = await setup("wegen");
             const loads = held(t.store.randomSentence);
             const session = t.session({ randomSentence: loads });
             session.start();
             await loads.calls[0].release();
-            session.setAnswer(2, "em");
+            session.activate(1);
+            session.choose("dem");
 
             session.newSentence();
             expect(session.phase).toBe("loading");
             await loads.calls[1].fail(new Error("Permission denied"));
             expect(t.report).toHaveBeenCalledExactlyOnceWith("Permission denied");
             expect(session.phase).toBe("answering");
-            expect(session.current).toEqual({ ref: t.refOf("kind"), words: SENTENCES.kind });
-            expect(session.answers).toEqual({ 2: "em", 3: "" });
+            expect(session.current).toEqual({ ref: t.refOf("wegen"), sentence: SENTENCES.wegen });
+            expect(session.answers).toEqual([null, "dem", null]);
+            expect(session.active).toBe(1);
         });
 
-        it("returns to a graded Sentence with its grades", async () => {
-            const t = await setup("kind");
+        it("returns to a graded Sentence with its grades and open Explanations", async () => {
+            const t = await setup("wegen");
             const loads = held(t.store.randomSentence);
             const session = t.session({ randomSentence: loads });
             session.start();
             await loads.calls[0].release();
-            session.setAnswer(2, "em");
-            session.setAnswer(3, "e");
+            session.choose("des");
             await session.submit();
 
             session.newSentence();
             expect(session.grades).toBeNull();
             await loads.calls[1].fail(new Error("Permission denied"));
             expect(session.phase).toBe("graded");
-            expect(session.grades).toEqual([null, null, true, false]);
+            expect(session.grades).toEqual(["standard", "wrong", "wrong"]);
+            expect(session.openExplanations).toEqual([1, 2]);
         });
 
         it("reports a Sentence that could no longer be read", async () => {
@@ -413,7 +503,7 @@ describe("Practice session", () => {
             const session = t.session();
             await session.start();
             await t.damage();
-            session.setAnswer(2, "m");
+            session.choose("dem");
             await session.submit();
             expect(t.report).toHaveBeenCalledExactlyOnceWith(STALE);
             expect(session.phase).toBe("graded");
@@ -425,19 +515,26 @@ describe("Practice session", () => {
     });
 
     describe("commands outside their phases", () => {
+        /** Calls every command but `start` and `newSentence`. */
+        async function tryAll(session: PracticeSession) {
+            session.activate(1);
+            session.choose("dem");
+            session.reset();
+            await session.submit();
+        }
+
         it("do nothing while loading", async () => {
-            const t = await setup("dem");
+            const t = await setup("wegen");
             const loads = held(t.store.randomSentence);
             const session = t.session({ randomSentence: loads });
             session.start();
-            session.setAnswer(2, "m");
-            session.reset();
-            await session.submit();
+            await tryAll(session);
             expect(session.phase).toBe("loading");
             expect(t.store.markCompleted).not.toHaveBeenCalled();
 
             await loads.calls[0].release();
-            expect(session.answers).toEqual({ 2: "" });
+            expect(session.answers).toEqual([null, null, null]);
+            expect(session.active).toBe(0);
         });
 
         it("do nothing while empty", async () => {
@@ -445,10 +542,22 @@ describe("Practice session", () => {
             await t.damage();
             const session = t.session();
             await session.start();
-            session.setAnswer(2, "m");
-            session.reset();
-            await session.submit();
+            await tryAll(session);
             expect(session.phase).toBe("empty");
+            expect(session.answers).toEqual([]);
+            expect(session.active).toBe(0);
+            expect(t.store.markCompleted).not.toHaveBeenCalled();
+        });
+
+        it("do nothing while failed", async () => {
+            const t = await setup("dem");
+            const loads = held(t.store.randomSentence);
+            const session = t.session({ randomSentence: loads });
+            session.start();
+            await loads.calls[0].fail(new Error("Permission denied"));
+            await tryAll(session);
+            expect(session.phase).toBe("failed");
+            expect(session.active).toBe(0);
             expect(t.store.markCompleted).not.toHaveBeenCalled();
         });
     });
@@ -456,9 +565,9 @@ describe("Practice session", () => {
     it("exposes commands that work unbound", async () => {
         const t = await setup("dem");
         const session = t.session();
-        const { start, setAnswer, submit } = session;
+        const { start, choose, submit } = session;
         await start();
-        setAnswer(2, "m");
+        choose("dem");
         await submit();
         expect(session.allCorrect).toBe(true);
     });

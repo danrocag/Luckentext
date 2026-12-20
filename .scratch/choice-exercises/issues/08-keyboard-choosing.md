@@ -1,7 +1,7 @@
 # Choose forms from the keyboard
 
 Status: ready-for-agent
-Blocked by: 07
+Blocked by: 07 (implemented)
 
 ## What
 

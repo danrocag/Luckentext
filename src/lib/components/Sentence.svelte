@@ -1,10 +1,13 @@
 <script lang="ts">
+    import { Badge } from "$lib/components/ui/badge/index.js";
     import { Button } from "$lib/components/ui/button/index.js";
-    import * as InputGroup from "$lib/components/ui/input-group/index.js";
+    import * as Card from "$lib/components/ui/card/index.js";
+    import * as Command from "$lib/components/ui/command/index.js";
     import * as Kbd from "$lib/components/ui/kbd/index.js";
-    import { tick } from "svelte";
+    import * as Popover from "$lib/components/ui/popover/index.js";
     import { toast } from "svelte-sonner";
-    import { type PracticePhase, type PracticeSession } from "$lib/practice.svelte.js";
+    import { type Blank, isBlank } from "$lib/blanks";
+    import { type Grade, type PracticePhase, type PracticeSession } from "$lib/practice.svelte.js";
     import { type PracticeCommand, commandFor, isMac, shortcutKeys } from "$lib/shortcuts";
 
     let { session }: { session: PracticeSession } = $props();
@@ -26,7 +29,27 @@
         if (!event.repeat) run[command]();
     }
 
-    let form: HTMLFormElement | undefined = $state();
+    /** The pieces of the current Sentence, each Blank with its index among the Blanks. */
+    const pieces = $derived.by(() => {
+        let b = 0;
+        return (session.current?.sentence ?? []).map((piece) =>
+            isBlank(piece) ? { blank: piece, b: b++ } : { text: piece },
+        );
+    });
+
+    /** A Blank's slot is as wide as its longest Candidate form. */
+    const widthOf = (blank: Blank) => `${Math.max(...blank.candidates.map((form) => form.length)) + 1}ch`;
+
+    const gradeClass: Record<Grade, string> = {
+        standard: "border-green-600 bg-green-100 dark:bg-green-950",
+        marked: "border-amber-500 bg-amber-100 dark:bg-amber-950",
+        wrong: "border-red-600 bg-red-100 dark:bg-red-950",
+    };
+
+    function onBlankClick(b: number) {
+        session.activate(b);
+    }
+
     let previousPhase: PracticePhase | undefined;
 
     // React to entering a phase, not to staying in it.
@@ -36,8 +59,8 @@
         previousPhase = phase;
         if (phase === from) return;
         if (phase === "answering") {
-            // Wait until this Sentence's inputs are rendered and enabled.
-            tick().then(() => form?.querySelector<HTMLInputElement>("input[data-hole]")?.focus());
+            // A button clicked to get here would otherwise keep Enter from submitting.
+            if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
         } else if (phase === "graded" && from === "answering" && session.allCorrect) {
             toast.success("All correct!", {
                 description: `Press ${keys.newSentence.join(" ")} for a new sentence.`,
@@ -65,63 +88,115 @@
     </Button>
 {/snippet}
 
-{#snippet wordBadge(word: string, classes: string)}
-    <InputGroup.Root class="flex-1 h-auto self-stretch min-w-min {classes}">
-        <InputGroup.Input class="max-w-0" disabled />
-        <InputGroup.Addon align="inline-start" class="text-primary"
-            >{word}</InputGroup.Addon
+{#snippet explanation(blank: Blank, b: number)}
+    {@const grade = session.grades?.[b]}
+    {@const choice = session.answers[b]}
+    <Card.Root size="sm" class="my-3 w-full font-sans text-base leading-normal">
+        <Card.Header>
+            <Card.Title>{blank.observed}</Card.Title>
+            {#if grade === "wrong"}
+                <Card.Description>{choice === null ? "Nichts gewählt." : `Gewählt: „${choice}“`}</Card.Description>
+            {:else if grade === "marked"}
+                <Card.Description>„{choice}“ ist markiert, wird aber akzeptiert.</Card.Description>
+            {/if}
+        </Card.Header>
+        <Card.Content>
+            {#if blank.explanation.length === 0}
+                <p class="text-muted-foreground">Keine Erklärung.</p>
+            {:else}
+                <ol class="list-decimal pl-5">
+                    {#each blank.explanation as step}
+                        <li>{step}</li>
+                    {/each}
+                </ol>
+            {/if}
+        </Card.Content>
+    </Card.Root>
+{/snippet}
+
+{#snippet slot(blank: Blank, b: number)}
+    {@const grade = session.grades?.[b]}
+    {@const choice = session.answers[b]}
+    {@const dropdown = session.phase === "answering" && session.active === b}
+    <!-- Controlled by the session: the active Blank's dropdown is always open while answering. -->
+    <Popover.Root bind:open={() => dropdown, () => {}}>
+        <Popover.Trigger>
+            {#snippet child({ props })}
+                <!-- Never focused, so that Enter always reaches the Sentence's shortcuts. -->
+                <button
+                    {...props}
+                    type="button"
+                    tabindex={-1}
+                    onmousedown={(event) => event.preventDefault()}
+                    style:min-width={widthOf(blank)}
+                    class={[
+                        "relative mx-0.5 rounded-t border-b-4 px-1 text-center align-baseline",
+                        grade ? gradeClass[grade] : choice === null ? "border-muted-foreground/40" : "border-primary",
+                        session.active === b && "bg-primary/10 ring-2 ring-primary",
+                    ]}
+                    onclick={() => onBlankClick(b)}
+                >
+                    {#if grade === "wrong"}
+                        <s class="text-muted-foreground">{choice ?? "—"}</s>
+                        {blank.observed}
+                    {:else}
+                        {choice ?? "\u00a0"}
+                    {/if}
+                    {#if grade === "marked"}
+                        <Badge
+                            variant="outline"
+                            class="absolute -top-3 left-0 border-amber-500 bg-background font-sans text-amber-700"
+                            >markiert</Badge
+                        >
+                    {/if}
+                </button>
+            {/snippet}
+        </Popover.Trigger>
+        <!-- The dropdown never takes focus, so the keys keep going to the Sentence. -->
+        <Popover.Content
+            side="bottom"
+            align="start"
+            class="w-auto p-1"
+            trapFocus={false}
+            onOpenAutoFocus={(event) => event.preventDefault()}
+            onCloseAutoFocus={(event) => event.preventDefault()}
+            interactOutsideBehavior="ignore"
+            escapeKeydownBehavior="ignore"
+            onmousedown={(event) => event.preventDefault()}
         >
-    </InputGroup.Root>
+            <Command.Root shouldFilter={false} bind:value={() => choice ?? "", () => {}}>
+                <Command.List>
+                    {#each blank.candidates as form}
+                        <Command.Item value={form} onSelect={() => session.choose(form)}>
+                            {form}
+                        </Command.Item>
+                    {/each}
+                </Command.List>
+            </Command.Root>
+        </Popover.Content>
+    </Popover.Root>
 {/snippet}
 
 {#if session.current}
-    <div class="flex flex-col gap-10">
-        <form
-            bind:this={form}
-            class="flex flex-wrap gap-4 items-center text-xl"
-            onsubmit={(event) => {
-                event.preventDefault();
-                session.submit();
-            }}
-        >
-            {#each session.current.words as word, i}
-                {#if typeof word === "string"}
-                    {@render wordBadge(word, "")}
-                {:else if session.grades}
-                    {@render wordBadge(
-                        word.full,
-                        session.grades[i] ? "bg-green-500" : "bg-red-400",
-                    )}
+    <div class="flex flex-col gap-10 max-w-4xl">
+        <div class="font-serif text-2xl leading-loose">
+            {#each pieces as piece}
+                {#if "text" in piece}
+                    <span class="whitespace-pre-wrap">{piece.text}</span>
                 {:else}
-                    <InputGroup.Root
-                        class="flex-1 h-auto self-stretch min-w-min bg-orange-200"
-                    >
-                        <InputGroup.Input
-                            data-hole
-                            class="field-sizing-content"
-                            disabled={session.phase !== "answering"}
-                            bind:value={
-                                () => session.answers[i],
-                                (text: string) => session.setAnswer(i, text)
-                            }
-                        />
-                        <InputGroup.Addon
-                            align="inline-start"
-                            class="field-sizing-content"
-                            >{word.prefix}</InputGroup.Addon
-                        >
-                    </InputGroup.Root>
+                    {@render slot(piece.blank, piece.b)}
+                    {#if session.openExplanations.includes(piece.b)}
+                        {@render explanation(piece.blank, piece.b)}
+                    {/if}
                 {/if}
             {/each}
-            <input type="submit" style="display: none" />
-        </form>
+        </div>
 
         <div class="flex gap-4 items-center">
             {@render commandButton("submit", "Submit")}
             {@render commandButton("reset", "Reset")}
             {@render commandButton("newSentence", "New sentence")}
         </div>
-
     </div>
 {:else if session.phase === "failed"}
     <div class="flex flex-col gap-10">

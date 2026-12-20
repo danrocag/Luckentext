@@ -32,3 +32,4 @@ Local storage stays as files. Completion stays inside the Article file.
 - That move discards the filesystem seam and its in-memory adapter. Tests survive because they go through the public interface, but they will need a new fake underneath.
 - Because completion lives in the Article file, an Article's content cannot be replaced without touching its progress. Importing an Article whose title and origin match an existing one is therefore refused.
 - The store is the only place completion progress lives. A remote database of Articles would be an import source, not a second store.
+- 2026-12-20: The stored file is the Declension Analyzer's output (`format_version: 1`) kept as is, plus one top-level field the store owns: `completed`, the list of indices of the completed Sentences. It is absent until a Sentence is completed. See [the choice-exercises spec](../../.scratch/choice-exercises/spec.md).

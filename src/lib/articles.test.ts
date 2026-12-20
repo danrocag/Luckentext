@@ -6,13 +6,20 @@ import {
     createDeclImporter,
     createMemoryArticleFiles,
 } from "$lib/articles";
+import type { Blank } from "$lib/blanks";
+
+const blank = (): Blank => ({
+    observed: "dem",
+    candidates: ["dem", "den"],
+    correct: { dem: "standard" },
+    explanation: [],
+});
 
 const article = (title: string, sentences = 2, origin = "Quelle"): Article => ({
+    format_version: 1,
     title,
     origin,
-    content: Array.from({ length: sentences }, (_, i) => ({
-        sentence: [`Satz${i}`, { full: "dem", prefix: "de" }],
-    })),
+    sentences: Array.from({ length: sentences }, (_, i) => [`Satz${i} mit `, blank()]),
 });
 
 const newStore = (initial: Record<string, string> = {}, random?: () => number) =>
@@ -74,10 +81,7 @@ describe("Article store", () => {
             articles: [{ ref, title: "Der Hund", origin: "Quelle", completed: 0 }],
             unreadable: 0,
         });
-        expect(await store.getSentence({ article: ref, index: 1 })).toEqual([
-            "Satz1",
-            { full: "dem", prefix: "de" },
-        ]);
+        expect(await store.getSentence({ article: ref, index: 1 })).toEqual(["Satz1 mit ", blank()]);
     });
 
     it("keeps the name of a file already on disk as its ref", async () => {
@@ -140,15 +144,11 @@ describe("Article store", () => {
         expect(await store.listArticles()).toEqual({ articles: [], unreadable: 0 });
     });
 
-    it("accepts zero-ending Holes", async () => {
-        const store = newStore();
-        const sentence = ["Das", "ist", { full: "ein", prefix: "ein" }, "Hund"];
-        const ref = await store.addArticle({
-            title: "Null",
-            origin: "Quelle",
-            content: [{ sentence }],
-        });
-        expect(await store.getSentence({ article: ref, index: 0 })).toEqual(sentence);
+    it("counts an old prefix-format file as unreadable", async () => {
+        const old = { title: "Alt", origin: "Q", content: [{ sentence: ["Mit", { full: "dem", prefix: "de" }] }] };
+        const store = newStore({ "alt.decl": JSON.stringify(old) });
+        expect(await store.listArticles()).toEqual({ articles: [], unreadable: 1 });
+        expect(await store.randomSentence()).toBeNull();
     });
 
     it("reports the completion ratio after markCompleted", async () => {
@@ -159,6 +159,28 @@ describe("Article store", () => {
         await store.markCompleted({ article: ref, index: 2 });
         await store.markCompleted({ article: ref, index: 0 });
         expect((await store.listArticles()).articles[0].completed).toBe(0.5);
+    });
+
+    it("keeps the completed Sentences' indices in the stored file, once each", async () => {
+        const files = createMemoryArticleFiles();
+        const store = createArticleStore(files);
+        const ref = await store.addArticle(article("Drei", 3));
+        const stored = async () => JSON.parse(await files.read(ref));
+        expect(await stored()).not.toHaveProperty("completed");
+
+        await store.markCompleted({ article: ref, index: 2 });
+        expect((await stored()).completed).toEqual([2]);
+        await store.markCompleted({ article: ref, index: 2 });
+        await store.markCompleted({ article: ref, index: 0 });
+        expect((await stored()).completed).toEqual([2, 0]);
+    });
+
+    it("keeps fields it does not use when marking a Sentence completed", async () => {
+        const files = createMemoryArticleFiles();
+        const store = createArticleStore(files);
+        const ref = await store.addArticle({ ...article("Extra", 1), rejected: { "too short": 3 } } as Article);
+        await store.markCompleted({ article: ref, index: 0 });
+        expect(JSON.parse(await files.read(ref)).rejected).toEqual({ "too short": 3 });
     });
 
     it("throws stale-ref for an unknown Article or an index out of range", async () => {
@@ -218,14 +240,18 @@ describe("decl importer", () => {
     });
 
     it("says which Sentence of an invalid Article is wrong", async () => {
-        const text = JSON.stringify({
-            title: "Der Hund",
-            origin: "Test",
-            content: [{ sentence: ["Der", "Hund"] }, { sentence: [{ full: "dem", prefix: "da" }] }],
-        });
+        const text = JSON.stringify({ ...article("Der Hund"), sentences: [["Der ", blank()], ["Der Hund."]] });
         const { importDeclFile } = importer(text);
         await expect(importDeclFile("/somewhere/hund.decl")).rejects.toThrow(
-            "This file is not a valid article: Sentence 2, word 1: the full word must start with its prefix.",
+            "This file is not a valid article: Sentence 2: it has no Blank.",
+        );
+    });
+
+    it("refuses an old prefix-format file", async () => {
+        const old = { title: "Alt", origin: "Q", content: [{ sentence: ["Mit", { full: "dem", prefix: "de" }] }] };
+        const { importDeclFile } = importer(JSON.stringify(old));
+        await expect(importDeclFile("/somewhere/alt.decl")).rejects.toThrow(
+            "This file is not a valid article: this file is in an old format and must be regenerated with the Declension Analyzer.",
         );
     });
 

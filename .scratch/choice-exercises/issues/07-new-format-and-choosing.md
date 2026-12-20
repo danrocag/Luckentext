@@ -1,6 +1,6 @@
 # New format, store and choosing a form by mouse
 
-Status: ready-for-agent
+Status: closed
 Blocked by: 06 (implemented)
 
 ## What

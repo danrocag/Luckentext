@@ -35,8 +35,8 @@
         directory: false,
         filters: [
           {
-            name: "Declination File",
-            extensions: ["decl"],
+            name: "Declension Analyzer Article",
+            extensions: ["json", "decl"],
           },
         ],
       });
