@@ -1,6 +1,5 @@
 <script lang="ts">
  import SportsShoeIcon from "@lucide/svelte/icons/sport-shoe";
- import SettingsIcon from "@lucide/svelte/icons/settings";
  import Files from "@lucide/svelte/icons/files";
  import * as Sidebar from "$lib/components/ui/sidebar/index.js";
  
@@ -15,11 +14,6 @@
    title: "Sentence",
    url: "sentence",
    icon: SportsShoeIcon
-  },
-  {
-   title: "Settings",
-   url: "settings",
-   icon: SettingsIcon,
   },
  ];
 </script>

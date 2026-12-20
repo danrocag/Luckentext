@@ -17,15 +17,12 @@ describe("commandFor", () => {
         ["⌘ R resets", press("r", { metaKey: true }), "reset"],
         ["⌘ R with caps lock resets", press("R", { metaKey: true }), "reset"],
         ["⌘ Enter asks for a new Sentence", press("Enter", { metaKey: true }), "newSentence"],
-        ["⌘ E explains", press("e", { metaKey: true }), "explain"],
-        ["⌘ E with caps lock explains", press("E", { metaKey: true }), "explain"],
     ] as const)("on a Mac, %s", (_name, keys, command) => {
         expect(commandFor(keys, true)).toBe(command);
     });
 
     it("uses Ctrl rather than ⌘ elsewhere", () => {
         expect(commandFor(press("Enter", { ctrlKey: true }), false)).toBe("newSentence");
-        expect(commandFor(press("e", { ctrlKey: true }), false)).toBe("explain");
         expect(commandFor(press("r", { ctrlKey: true }), false)).toBe("reset");
         expect(commandFor(press("Enter", { metaKey: true }), false)).toBeNull();
         expect(commandFor(press("Enter", { ctrlKey: true }), true)).toBeNull();
@@ -44,14 +41,14 @@ describe("commandFor", () => {
         expect(commandFor(press("Enter", { shiftKey: true }), true)).toBeNull();
         expect(commandFor(press("Enter", { altKey: true }), true)).toBeNull();
         expect(commandFor(press("r", { metaKey: true, shiftKey: true }), true)).toBeNull();
-        expect(commandFor(press("e", { metaKey: true, ctrlKey: true }), true)).toBeNull();
+        expect(commandFor(press("r", { metaKey: true, ctrlKey: true }), true)).toBeNull();
     });
 });
 
 describe("shortcutKeys", () => {
     it("names the modifier for the platform", () => {
         expect(shortcutKeys(true).newSentence).toEqual(["⌘", "↵"]);
-        expect(shortcutKeys(false).explain).toEqual(["Ctrl", "E"]);
+        expect(shortcutKeys(false).reset).toEqual(["Ctrl", "R"]);
         expect(shortcutKeys(true).reset).toEqual(["⌘", "R"]);
     });
 });

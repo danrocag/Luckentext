@@ -1,7 +1,7 @@
 // Keyboard shortcuts for a Practice session. Every shortcut works while an
 // answer is being typed: those that would clash with typing need a modifier.
 
-export type PracticeCommand = "submit" | "reset" | "newSentence" | "explain";
+export type PracticeCommand = "submit" | "reset" | "newSentence";
 
 export type KeyPress = Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey" | "isComposing">;
 
@@ -16,7 +16,6 @@ export function commandFor(press: KeyPress, mac: boolean): PracticeCommand | nul
     if (!modifier) return null;
     const letter = press.key.toLowerCase();
     if (letter === "r") return "reset";
-    if (letter === "e") return "explain";
     return null;
 }
 
@@ -27,7 +26,6 @@ export function shortcutKeys(mac: boolean): Record<PracticeCommand, string[]> {
         submit: ["↵"],
         reset: [modifier, "R"],
         newSentence: [modifier, "↵"],
-        explain: [modifier, "E"],
     };
 }
 

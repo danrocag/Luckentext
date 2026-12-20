@@ -1,10 +1,8 @@
 <script lang="ts">
     import { Button } from "$lib/components/ui/button/index.js";
-    import * as Table from "$lib/components/ui/table/index.js";
     import * as InputGroup from "$lib/components/ui/input-group/index.js";
     import * as Kbd from "$lib/components/ui/kbd/index.js";
     import { tick } from "svelte";
-    import { goto } from "$app/navigation";
     import { toast } from "svelte-sonner";
     import { type PracticePhase, type PracticeSession } from "$lib/practice.svelte.js";
     import { type PracticeCommand, commandFor, isMac, shortcutKeys } from "$lib/shortcuts";
@@ -17,19 +15,7 @@
         submit: () => session.submit(),
         reset: () => session.reset(),
         newSentence: () => session.newSentence(),
-        explain,
     };
-
-    // Shared by the Explain button and its shortcut.
-    function explain() {
-        if (session.canExplain) {
-            session.explain();
-            return;
-        }
-        toast("Add an OpenRouter API key in Settings", {
-            action: { label: "Settings", onClick: () => goto("/settings") },
-        });
-    }
 
     function onkeydown(event: KeyboardEvent) {
         const command = commandFor(event, mac);
@@ -134,37 +120,8 @@
             {@render commandButton("submit", "Submit")}
             {@render commandButton("reset", "Reset")}
             {@render commandButton("newSentence", "New sentence")}
-            {@render commandButton("explain", "Explain", !session.canExplain)}
         </div>
 
-        <div class="flex gap-4 items-center">
-            {#if session.explanation.status === "loaded"}
-                <Table.Root>
-                    <Table.Header>
-                        <Table.Row>
-                            <Table.Head class="w-[100px]">Word</Table.Head>
-                            <Table.Head>Casus</Table.Head>
-                            <Table.Head>Genus</Table.Head>
-                            <Table.Head>Numerus</Table.Head>
-                            <Table.Head class="text-end">Details</Table.Head>
-                        </Table.Row>
-                    </Table.Header>
-                    <Table.Body>
-                    {#each session.explanation.entries as entry}
-                        <Table.Row>
-                            <Table.Cell class="font-medium">{entry.word}</Table.Cell>
-                            <Table.Cell>{entry.casus}</Table.Cell>
-                            <Table.Cell>{entry.genus}</Table.Cell>
-                            <Table.Cell>{entry.numerus}</Table.Cell>
-                            <Table.Cell class="text-end">{entry.details}</Table.Cell>
-                        </Table.Row>
-                    {/each}
-                    </Table.Body>
-                </Table.Root>
-            {:else if session.explanation.status === "loading"}
-                Loading...
-            {/if}
-        </div>
     </div>
 {:else if session.phase === "failed"}
     <div class="flex flex-col gap-10">

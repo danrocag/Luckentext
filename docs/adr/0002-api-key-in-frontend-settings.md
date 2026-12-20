@@ -1,7 +1,9 @@
 # 2. The API key is held in frontend settings
 
 Date: 2026-11-12
-Status: Accepted
+Status: Superseded
+
+Superseded on 2026-12-20: Explanations now come with the Article, from the Declension Analyzer, so there is no language model, API key or Settings page any more. See [the choice-exercises spec](../../.scratch/choice-exercises/spec.md).
 
 ## Context
 

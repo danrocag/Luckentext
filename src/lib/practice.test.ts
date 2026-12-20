@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import { type SentenceRef, createArticleStore, createMemoryArticleFiles } from "$lib/articles";
-import { type Explain, type ExplanationEntry, ExplanationError } from "$lib/explain";
 import { type PracticeSessionDeps, createPracticeSession } from "$lib/practice.svelte.js";
 import type { Hole, Word } from "$lib/words";
 
@@ -16,10 +15,6 @@ const SENTENCES = {
 
 type Name = keyof typeof SENTENCES;
 const NAMES = Object.keys(SENTENCES) as Name[];
-
-const ENTRIES: ExplanationEntry[] = [
-    { word: "dem", casus: "Dativ", genus: "Maskulinum", numerus: "Singular", details: "helfen regiert den Dativ." },
-];
 
 /** The store's message for a Sentence it can no longer read. */
 const STALE = "This sentence is no longer available. Try a new sentence.";
@@ -50,11 +45,7 @@ function held<A extends unknown[], R>(fn: (...args: A) => Promise<R>) {
     return Object.assign(wrapper, { calls });
 }
 
-type Overrides = Partial<PracticeSessionDeps["store"]> &
-    Partial<Pick<PracticeSessionDeps, "explainer">> & {
-        /** The explain function the session's explainer resolves to. */
-        explain?: Explain;
-    };
+type Overrides = Partial<PracticeSessionDeps["store"]>;
 
 /**
  * The real store over memory files, holding one Article with every Sentence
@@ -72,22 +63,19 @@ async function setup(...picks: Name[]) {
     });
     vi.spyOn(store, "randomSentence");
     vi.spyOn(store, "markCompleted");
-    const explain = vi.fn(async (_words: Word[]) => ENTRIES);
     const report = vi.fn<(message: string) => void>();
 
     return {
         store,
-        explain,
         report,
         refOf: (name: Name): SentenceRef => ({ article, index: NAMES.indexOf(name) }),
         /** Damages every Article file, so the store can no longer read any of them. */
         async damage() {
             for (const name of await files.list()) await files.write(name, "{");
         },
-        session({ explain: explainWords = explain, explainer, ...storeMethods }: Overrides = {}) {
+        session(storeMethods: Overrides = {}) {
             return createPracticeSession({
                 store: { ...store, ...storeMethods },
-                explainer: explainer ?? (async () => explainWords),
                 report,
             });
         },
@@ -264,20 +252,18 @@ describe("Practice session", () => {
     });
 
     describe("new sentence", () => {
-        it("moves on with blank answers and no explanation", async () => {
+        it("moves on with blank answers", async () => {
             const t = await setup("dem", "kind");
             const session = t.session();
             await session.start();
             session.setAnswer(2, "m");
             await session.submit();
-            await session.explain();
 
             await session.newSentence();
             expect(session.phase).toBe("answering");
             expect(session.current).toEqual({ ref: t.refOf("kind"), words: SENTENCES.kind });
             expect(session.answers).toEqual({ 2: "", 3: "" });
             expect(session.grades).toBeNull();
-            expect(session.explanation).toEqual({ status: "none" });
         });
 
         it("applies only the latest of overlapping loads", async () => {
@@ -438,156 +424,6 @@ describe("Practice session", () => {
         });
     });
 
-    describe("explanation", () => {
-        it("loads for the current Sentence", async () => {
-            const t = await setup("dem");
-            const explanations = held(t.explain);
-            const session = t.session({ explain: explanations });
-            await session.start();
-            session.explain();
-            expect(session.explanation).toEqual({ status: "loading" });
-            expect(explanations.calls[0].args).toEqual([SENTENCES.dem]);
-
-            await explanations.calls[0].release();
-            expect(session.explanation).toEqual({ status: "loaded", entries: ENTRIES });
-        });
-
-        it("is requested once while in flight or loaded", async () => {
-            const t = await setup("dem");
-            const explanations = held(t.explain);
-            const session = t.session({ explain: explanations });
-            await session.start();
-            session.explain();
-            session.explain();
-            await explanations.calls[0].release();
-            session.explain();
-            expect(explanations.calls).toHaveLength(1);
-        });
-
-        it("is reported on failure and can be retried", async () => {
-            const failure = "The explanation request failed with status 401: No auth credentials found";
-            const t = await setup("dem");
-            const explanations = held(t.explain);
-            const session = t.session({ explain: explanations });
-            await session.start();
-            session.explain();
-            await explanations.calls[0].fail(new ExplanationError("http", failure, 401));
-            expect(t.report).toHaveBeenCalledExactlyOnceWith(failure);
-            expect(session.explanation).toEqual({ status: "none" });
-
-            session.explain();
-            await explanations.calls[1].release();
-            expect(session.explanation).toEqual({ status: "loaded", entries: ENTRIES });
-        });
-
-        it("survives a reset, whether in flight or loaded", async () => {
-            const t = await setup("dem");
-            const explanations = held(t.explain);
-            const session = t.session({ explain: explanations });
-            await session.start();
-            session.explain();
-            session.reset();
-            await explanations.calls[0].release();
-            expect(session.explanation).toEqual({ status: "loaded", entries: ENTRIES });
-
-            await session.submit();
-            session.reset();
-            expect(session.explanation).toEqual({ status: "loaded", entries: ENTRIES });
-        });
-
-        it("is dropped when it arrives after a new Sentence", async () => {
-            const t = await setup("dem", "ein");
-            const explanations = held(t.explain);
-            const session = t.session({ explain: explanations });
-            await session.start();
-            session.explain();
-            await session.newSentence();
-            session.explain();
-
-            await explanations.calls[0].release(); // explains "dem", too late
-            expect(session.explanation).toEqual({ status: "loading" });
-            await explanations.calls[1].release();
-            expect(session.explanation).toEqual({ status: "loaded", entries: ENTRIES });
-        });
-
-        it("is dropped without a report when it fails after a new Sentence", async () => {
-            const t = await setup("dem", "ein");
-            const explanations = held(t.explain);
-            const session = t.session({ explain: explanations });
-            await session.start();
-            session.explain();
-            await session.newSentence();
-            await explanations.calls[0].fail("Explanation request failed");
-            expect(t.report).not.toHaveBeenCalled();
-            expect(session.explanation).toEqual({ status: "none" });
-        });
-    });
-
-    describe("without an explanation source", () => {
-        it("cannot explain before the explainer has resolved", async () => {
-            const t = await setup("dem");
-            const explainers = held(async () => t.explain);
-            const session = t.session({ explainer: explainers });
-            expect(session.canExplain).toBe(false);
-            expect(explainers.calls).toHaveLength(0); // creating the session does no I/O
-
-            const started = session.start();
-            await settle(); // the Sentence has loaded, the explainer has not
-            expect(session.phase).toBe("answering");
-            expect(session.canExplain).toBe(false);
-            await session.explain();
-            expect(session.explanation).toEqual({ status: "none" });
-            expect(t.explain).not.toHaveBeenCalled();
-
-            await explainers.calls[0].release();
-            await started;
-            expect(session.canExplain).toBe(true);
-            await session.explain();
-            expect(session.explanation).toEqual({ status: "loaded", entries: ENTRIES });
-        });
-
-        it("resolves the explainer on start even after a new Sentence", async () => {
-            const t = await setup("dem", "ein");
-            const session = t.session();
-            await session.newSentence();
-            expect(session.canExplain).toBe(false);
-
-            await session.start();
-            expect(session.canExplain).toBe(true);
-            expect(session.current?.ref).toEqual(t.refOf("dem"));
-            expect(t.store.randomSentence).toHaveBeenCalledOnce();
-        });
-
-        it("cannot explain when the explainer resolves to null", async () => {
-            const t = await setup("dem");
-            const session = t.session({ explainer: async () => null });
-            await session.start();
-            expect(session.canExplain).toBe(false);
-
-            await session.explain();
-            expect(session.explanation).toEqual({ status: "none" });
-            expect(t.report).not.toHaveBeenCalled();
-        });
-
-        it("reports a rejecting explainer once and cannot explain", async () => {
-            const t = await setup("dem", "ein");
-            const explainer = vi.fn(async (): Promise<Explain | null> => {
-                throw new Error("Permission denied");
-            });
-            const session = t.session({ explainer });
-            await session.start();
-            expect(session.phase).toBe("answering");
-            expect(session.canExplain).toBe(false);
-
-            await session.explain();
-            await session.newSentence();
-            await session.start();
-            expect(t.report).toHaveBeenCalledExactlyOnceWith("Permission denied");
-            expect(explainer).toHaveBeenCalledOnce();
-            expect(session.canExplain).toBe(false);
-        });
-    });
-
     describe("commands outside their phases", () => {
         it("do nothing while loading", async () => {
             const t = await setup("dem");
@@ -597,9 +433,7 @@ describe("Practice session", () => {
             session.setAnswer(2, "m");
             session.reset();
             await session.submit();
-            await session.explain();
             expect(session.phase).toBe("loading");
-            expect(t.explain).not.toHaveBeenCalled();
             expect(t.store.markCompleted).not.toHaveBeenCalled();
 
             await loads.calls[0].release();
@@ -614,9 +448,7 @@ describe("Practice session", () => {
             session.setAnswer(2, "m");
             session.reset();
             await session.submit();
-            await session.explain();
             expect(session.phase).toBe("empty");
-            expect(t.explain).not.toHaveBeenCalled();
             expect(t.store.markCompleted).not.toHaveBeenCalled();
         });
     });

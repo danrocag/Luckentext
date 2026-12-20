@@ -1,6 +1,6 @@
 # Remove the language-model explainer and Settings
 
-Status: ready-for-agent
+Status: closed
 Blocked by:
 
 ## What
