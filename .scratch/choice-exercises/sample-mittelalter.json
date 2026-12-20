@@ -1,0 +1,47 @@
+{
+  "format_version": 1,
+  "title": "Mittelalter",
+  "origin": "Wikipedia",
+  "sentences": [
+    [
+      "Als Mittelalter wird in ",
+      {"observed": "der", "lemma": "der", "role": "Artikelwort", "correct": {"der": "standard"}, "candidates": ["der", "die", "das", "den", "dem", "des"], "explanation": ["Nach „in“ steht der Dativ bei einem Ort („wo?“) und der Akkusativ bei einer Richtung („wohin?“). Hier: Dativ.", "„Geschichte“ ist feminin („die Geschichte“).", "Also: „der“ = bestimmter Artikel, Dativ Singular feminin."], "topics": ["artikelwortform/der", "kasus/wechselpraeposition-aus-parse", "numerus/aus-parse", "genus/lexikon"]},
+      " ",
+      {"observed": "europäischen", "lemma": "europäisch", "role": "Adjektiv", "correct": {"europäischen": "standard"}, "candidates": ["europäischer", "europäische", "europäisches", "europäischen", "europäischem"], "explanation": ["Nach „in“ steht der Dativ bei einem Ort („wo?“) und der Akkusativ bei einer Richtung („wohin?“). Hier: Dativ.", "„Geschichte“ ist feminin („die Geschichte“).", "„der“ hat schon eine Endung, die den Fall zeigt. Darum bekommt das Adjektiv nur die schwache Endung.", "Also: „europäischen“ = „europäisch“ + „-en“ (schwache Endung, Dativ Singular feminin)."], "topics": ["adjektivform/endung", "kasus/wechselpraeposition-aus-parse", "numerus/aus-parse", "genus/lexikon", "adjektivstamm/unveraendert", "adjektivflexion/artikelwort-mit-endung", "hat-endung/d-und-dieser-typ"]},
+      " Geschichte ",
+      {"observed": "die", "lemma": "der", "role": "Artikelwort", "correct": {"die": "standard"}, "candidates": ["der", "die", "das", "den", "dem", "des"], "explanation": ["„Epoche“ ist das Akkusativobjekt („wen oder was?“). Das Akkusativobjekt steht im Akkusativ.", "„Epoche“ ist feminin („die Epoche“).", "Also: „die“ = bestimmter Artikel, Akkusativ Singular feminin."], "topics": ["artikelwortform/der", "kasus/funktion", "numerus/aus-parse", "genus/lexikon"]},
+      " Epoche zwischen ",
+      {"observed": "dem", "lemma": "der", "role": "Artikelwort", "correct": {"dem": "standard"}, "candidates": ["der", "die", "das", "den", "dem", "des"], "explanation": ["Nach „zwischen“ steht der Dativ bei einem Ort („wo?“) und der Akkusativ bei einer Richtung („wohin?“). Hier: Dativ.", "„Ende“ ist neutral („das Ende“).", "Also: „dem“ = bestimmter Artikel, Dativ Singular neutral."], "topics": ["artikelwortform/der", "kasus/wechselpraeposition-aus-parse", "numerus/aus-parse", "genus/lexikon"]},
+      " Ende ",
+      {"observed": "der", "lemma": "der", "role": "Artikelwort", "correct": {"der": "standard"}, "candidates": ["der", "die", "das", "den", "dem", "des"], "explanation": ["„Antike“ ergänzt ein anderes Nomen („wessen?“). Dann steht der Genitiv.", "„Antike“ ist feminin („die Antike“).", "Also: „der“ = bestimmter Artikel, Genitiv Singular feminin."], "topics": ["artikelwortform/der", "kasus/funktion", "numerus/aus-parse", "genus/lexikon"]},
+      " Antike und ",
+      {"observed": "dem", "lemma": "der", "role": "Artikelwort", "correct": {"dem": "standard"}, "candidates": ["der", "die", "das", "den", "dem", "des"], "explanation": ["„Beginn“ ist maskulin („der Beginn“).", "Also: „dem“ = bestimmter Artikel, Dativ Singular maskulin."], "topics": ["artikelwortform/der", "kasus/aus-parse", "numerus/aus-parse", "genus/lexikon"]},
+      " Beginn ",
+      {"observed": "der", "lemma": "der", "role": "Artikelwort", "correct": {"der": "standard"}, "candidates": ["der", "die", "das", "den", "dem", "des"], "explanation": ["„Neuzeit“ ergänzt ein anderes Nomen („wessen?“). Dann steht der Genitiv.", "„Neuzeit“ ist feminin („die Neuzeit“).", "Also: „der“ = bestimmter Artikel, Genitiv Singular feminin."], "topics": ["artikelwortform/der", "kasus/funktion", "numerus/aus-parse", "genus/lexikon"]},
+      " Neuzeit bezeichnet, also etwa ",
+      {"observed": "die", "lemma": "der", "role": "Artikelwort", "correct": {"die": "standard"}, "candidates": ["der", "die", "das", "den", "dem", "des"], "explanation": ["„Zeit“ ist feminin („die Zeit“).", "Also: „die“ = bestimmter Artikel, Akkusativ Singular feminin."], "topics": ["artikelwortform/der", "kasus/aus-parse", "numerus/aus-parse", "genus/lexikon"]},
+      " Zeit zwischen ",
+      {"observed": "dem", "lemma": "der", "role": "Artikelwort", "correct": {"dem": "standard"}, "candidates": ["der", "die", "das", "den", "dem", "des"], "explanation": ["Nach „zwischen“ steht der Dativ bei einem Ort („wo?“) und der Akkusativ bei einer Richtung („wohin?“). Hier: Dativ.", "„Jahrhundert“ ist neutral („das Jahrhundert“).", "Also: „dem“ = bestimmter Artikel, Dativ Singular neutral."], "topics": ["artikelwortform/der", "kasus/wechselpraeposition-aus-parse", "numerus/aus-parse", "genus/lexikon"]},
+      " 6. und 15. Jahrhundert."
+    ],
+    [
+      "Sowohl ",
+      {"observed": "der", "lemma": "der", "role": "Artikelwort", "correct": {"der": "standard"}, "candidates": ["der", "die", "das", "den", "dem", "des"], "explanation": ["„Beginn“ ist das Subjekt („wer?“). Das Subjekt steht im Nominativ.", "„Beginn“ ist maskulin („der Beginn“).", "Also: „der“ = bestimmter Artikel, Nominativ Singular maskulin."], "topics": ["artikelwortform/der", "kasus/funktion", "numerus/aus-parse", "genus/lexikon"]},
+      " Beginn als auch ",
+      {"observed": "das", "lemma": "der", "role": "Artikelwort", "correct": {"das": "standard"}, "candidates": ["der", "die", "das", "den", "dem", "des"], "explanation": ["„Ende“ ist neutral („das Ende“).", "Also: „das“ = bestimmter Artikel, Nominativ Singular neutral."], "topics": ["artikelwortform/der", "kasus/aus-parse", "numerus/aus-parse", "genus/lexikon"]},
+      " Ende ",
+      {"observed": "des", "lemma": "der", "role": "Artikelwort", "correct": {"des": "standard"}, "candidates": ["der", "die", "das", "den", "dem", "des"], "explanation": ["„Mittelalters“ ergänzt ein anderes Nomen („wessen?“). Dann steht der Genitiv.", "„Mittelalter“ ist maskulin („der Mittelalter“).", "Also: „des“ = bestimmter Artikel, Genitiv Singular maskulin."], "topics": ["artikelwortform/der", "kasus/funktion", "numerus/aus-parse", "genus/lexikon"]},
+      " Mittelalters sind Gegenstand ",
+      {"observed": "der", "lemma": "der", "role": "Artikelwort", "correct": {"der": "standard"}, "candidates": ["der", "die", "das", "den", "dem", "des"], "explanation": ["„Diskussion“ ergänzt ein anderes Nomen („wessen?“). Dann steht der Genitiv.", "„Diskussion“ ist feminin („die Diskussion“).", "Also: „der“ = bestimmter Artikel, Genitiv Singular feminin."], "topics": ["artikelwortform/der", "kasus/funktion", "numerus/aus-parse", "genus/lexikon"]},
+      " ",
+      {"observed": "wissenschaftlichen", "lemma": "wissenschaftlich", "role": "Adjektiv", "correct": {"wissenschaftlichen": "standard"}, "candidates": ["wissenschaftlicher", "wissenschaftliche", "wissenschaftliches", "wissenschaftlichen", "wissenschaftlichem"], "explanation": ["„Diskussion“ ergänzt ein anderes Nomen („wessen?“). Dann steht der Genitiv.", "„Diskussion“ ist feminin („die Diskussion“).", "„der“ hat schon eine Endung, die den Fall zeigt. Darum bekommt das Adjektiv nur die schwache Endung.", "Also: „wissenschaftlichen“ = „wissenschaftlich“ + „-en“ (schwache Endung, Genitiv Singular feminin)."], "topics": ["adjektivform/endung", "kasus/funktion", "numerus/aus-parse", "genus/lexikon", "adjektivstamm/unveraendert", "adjektivflexion/artikelwort-mit-endung", "hat-endung/d-und-dieser-typ"]},
+      " Diskussion und werden recht unterschiedlich angesetzt (siehe unten)."
+    ],
+    [
+      "Während das Byzantinische Reich im Osten intakt blieb, ging ",
+      {"observed": "das", "lemma": "der", "role": "Artikelwort", "correct": {"das": "standard"}, "candidates": ["der", "die", "das", "den", "dem", "des"], "explanation": ["„Westreich“ ist das Subjekt („wer?“). Das Subjekt steht im Nominativ.", "„Westreich“ ist neutral („das Westreich“).", "Also: „das“ = bestimmter Artikel, Nominativ Singular neutral."], "topics": ["artikelwortform/der", "kasus/funktion", "numerus/aus-parse", "genus/lexikon"]},
+      " Westreich unter."
+    ]
+  ],
+  "rejected": {"no finite verb": 109, "too long": 33, "no final punctuation": 70, "too short": 150, "no Blank": 14, "more than one bracket pair": 2, "line break": 1, "unbalanced brackets or quotes": 2}
+}
