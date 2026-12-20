@@ -1,6 +1,6 @@
 # Spec: choice exercises from analyzer Articles
 
-Status: ready to split into issues
+Status: split into issues (section 8)
 
 ## Summary
 
@@ -221,15 +221,14 @@ Each module is tested through its interface, as today:
 
 Fixtures: build small hand-made Blanks in the tests (a two-Candidate Blank and a Blank with a *marked* form are enough). The analyzer sample may be used for one end-to-end parse test, copied next to the tests rather than read from `.scratch/`.
 
-## 8. Suggested slicing
+## 8. Slicing
 
-Suggested order. Each slice should leave the app building and its tests green.
+Split into these issues, in order. Each leaves the app building and its tests green.
 
-1. **Remove the language-model explainer and Settings** (section 6, except `words.ts`). This one is independent of the rest.
-2. **New format, store and basic choosing**: sections 1–2, plus a minimal session and view in which a Blank is chosen with the mouse, submitted, graded, and wrong Blanks show their Observed form and Explanation. The prefix model goes.
-3. **Keyboard: active Blank, move, cycle, chooseNth**, with the key map (sections 3–4) and the always-open dropdown (section 5).
-4. **Type-ahead**: `type`, `erase`, `clearTyped`, `typeAheadMatches`, and the filtered dropdown.
-5. **Explanation controls**: `toggleExplanation`, `showAllExplanations`, the command row, and the marked/wrong presentation polish.
+1. [Remove the language-model explainer and Settings](issues/06-remove-llm-explainer.md)
+2. [New format, store and choosing a form by mouse](issues/07-new-format-and-choosing.md)
+3. [Choose forms from the keyboard](issues/08-keyboard-choosing.md)
+4. [Type-ahead](issues/09-type-ahead.md) and [Show and hide Explanations after grading](issues/10-explanation-controls.md), one after the other
 
 ## Out of scope
 
