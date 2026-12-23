@@ -4,6 +4,7 @@ import sample from "./sample-mittelalter.json?raw";
 
 const blank = (overrides: object = {}) => ({
     observed: "dem",
+    lemma: "der",
     candidates: ["dem", "den"],
     correct: { dem: "standard" },
     explanation: ["„mit“ regiert den Dativ."],
@@ -37,7 +38,7 @@ describe("parseDecl", () => {
     it("keeps fields it does not use", () => {
         const extra = {
             rejected: { "too short": 150 },
-            sentences: [["Mit ", blank({ lemma: "der", role: "Artikelwort", topics: ["kasus"] }), "."]],
+            sentences: [["Mit ", blank({ role: "Artikelwort", topics: ["kasus"] }), "."]],
             future: true,
         };
         expect(parseDecl(decl(extra))).toEqual({ ok: true, article: article(extra) });
@@ -80,6 +81,8 @@ describe("parseDecl", () => {
             ["repeated candidates", second(blank({ candidates: ["dem", "den", "dem"] })), 'Sentence 2, Blank 1: the candidate form "dem" appears twice'],
             ["a correct form that is not a candidate", second(blank({ correct: { dem: "standard", des: "marked" } })), 'Sentence 2, Blank 1: the correct form "des" is not a candidate form'],
             ["an observed form that is not correct", second(blank({ observed: "den" })), 'Sentence 2, Blank 1: the observed form "den" is not a correct form'],
+            ["a missing lemma", second(blank({ lemma: undefined })), "Sentence 2, Blank 1: its lemma is missing or is not text"],
+            ["a non-text lemma", second(blank(), blank({ lemma: ["der"] })), "Sentence 2, Blank 2: its lemma is missing or is not text"],
             ["an unknown Verdict", second(blank({ correct: { dem: "ok" } })), 'Sentence 2, Blank 1: a Verdict must be "standard" or "marked"'],
             ["completed that is not a list", decl({ completed: true }), "completed: it is not a list of sentence numbers"],
             ["a completed index out of range", decl({ completed: [1] }), "completed: it is not a list of sentence numbers"],

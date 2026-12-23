@@ -19,6 +19,10 @@ _Avoid_: Hole, gap, slot
 The form a Blank's word has in the original sentence. It is always correct.
 _Avoid_: actual form, given form
 
+**Lemma**:
+The dictionary form of a Blank's word (`der`, `ein`, `europäisch`), shown in the empty Blank so the learner knows which word goes there before choosing. It reveals nothing the Candidate forms don't.
+_Avoid_: root, hint, stem
+
 **Candidate form**:
 A form in the list the learner chooses from for a Blank. Each is either correct or a Distractor.
 _Avoid_: option, answer

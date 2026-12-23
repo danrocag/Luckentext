@@ -6,7 +6,7 @@
     import * as Kbd from "$lib/components/ui/kbd/index.js";
     import * as Popover from "$lib/components/ui/popover/index.js";
     import { toast } from "svelte-sonner";
-    import { type Blank, type Grade, isBlank, typeAheadMatches } from "$lib/blanks";
+    import { type Blank, type Grade, blankWidth, isBlank, typeAheadMatches } from "$lib/blanks";
     import { type PracticePhase, type PracticeSession } from "$lib/practice.svelte.js";
     import { type ButtonCommand, type PracticeCommand, commandFor, isMac, shortcutKeys } from "$lib/shortcuts";
 
@@ -62,8 +62,7 @@
         );
     });
 
-    /** A Blank is as wide as its longest Candidate form. */
-    const widthOf = (blank: Blank) => `${Math.max(...blank.candidates.map((form) => form.length)) + 1}ch`;
+    const widthOf = (blank: Blank) => `${blankWidth(blank) + 1}ch`;
 
     const gradeClass: Record<Grade, string> = {
         standard: "border-green-600 bg-green-100 dark:bg-green-950",
@@ -119,7 +118,12 @@
     {@const choice = session.answers[b]}
     <Card.Root size="sm" class="my-3 w-full font-sans text-base leading-normal">
         <Card.Header>
-            <Card.Title>{blank.observed}</Card.Title>
+            <Card.Title>
+                {blank.observed}
+                {#if blank.lemma !== blank.observed}
+                    <span class="font-normal text-muted-foreground">({blank.lemma})</span>
+                {/if}
+            </Card.Title>
             {#if grade === "wrong"}
                 <Card.Description>{choice === null ? "Nichts gewählt." : `Gewählt: „${choice}“`}</Card.Description>
             {:else if grade === "marked"}
@@ -169,8 +173,11 @@
                             <s class="text-muted-foreground">{choice}</s>
                         {/if}
                         {blank.observed}
+                    {:else if choice === null && !grade}
+                        <!-- The Lemma, until a form is chosen. -->
+                        <span class="italic text-muted-foreground/50">{blank.lemma}</span>
                     {:else}
-                        {choice ?? "\u00a0"}
+                        {choice}
                     {/if}
                     {#if grade === "marked"}
                         <Badge

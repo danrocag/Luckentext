@@ -46,7 +46,7 @@ The store saves the imported value as is, plus one top-level field it owns:
 
 - `completed: number[]`: the indices of the completed Sentences. It is absent in a freshly imported file, which means nothing is completed yet. See [Where Sentence completion is stored](issues/02-progress-storage.md).
 
-Fields the app does not use (`lemma`, `role`, `topics`, `rejected`, and any other unknown field) are kept untouched in the stored file. The current `checkArticle` already returns the original value rather than zod's copy. Keep that.
+Fields the app does not use (`topics`, `rejected`, and any other unknown field) are kept untouched in the stored file. The current `checkArticle` already returns the original value rather than zod's copy. Keep that.
 
 ### Validation
 
@@ -64,8 +64,9 @@ A file is refused, and a stored file counts as unreadable, when any of these hol
 10. `observed` is not a key of `correct`.
 11. A Verdict is not `standard` or `marked`.
 12. `completed`, when present, is not a list of distinct integers that are valid Sentence indices.
+13. A Blank's `lemma` is missing or not text (added in [Show each empty Blank's Lemma](issues/11-lemma-hints.md)).
 
-`explanation` may be an empty list. `lemma`, `role`, `topics` and `rejected` are not checked.
+`explanation` may be an empty list. `role`, `topics` and `rejected` are not checked.
 
 The reason names the first problem in the existing style, counting from 1: `Sentence 2, Blank 3: <problem>` for a Blank (counting Blanks, not pieces), `Sentence 2: <problem>` for a Sentence, `title: <problem>` for a field. Old prefix-format files fail rule 1 with the reason "this file is in an old format and must be regenerated with the Declension Analyzer" (wording free).
 
@@ -186,13 +187,13 @@ Decision: [Prototype choosing a Candidate form by dropdown and keyboard](issues/
 `src/lib/components/Sentence.svelte` renders state and calls commands. It holds no flow logic. **Build it from shadcn-svelte components**, adding missing ones with the shadcn-svelte CLI (likely Popover + Command for the dropdown, Badge, Collapsible or Card for an Explanation). The prototype's hand-rolled elements are not to be copied.
 
 - **Running text.** Text pieces render verbatim, spaces and punctuation included, as prose (no chips).
-- **A Blank** is a slot in the line, at least as wide as its longest Candidate form. It shows the chosen form or stays empty. Clicking a Blank calls `activate(b)`, and after grading also `toggleExplanation()`.
+- **A Blank** is a slot in the line, at least as wide as its longest Candidate form. It shows the chosen form. While it has no choice and the Sentence is not graded, it shows its Lemma as a muted italic placeholder, and it is at least as wide as that Lemma ([Show each empty Blank's Lemma](issues/11-lemma-hints.md)). Clicking a Blank calls `activate(b)`, and after grading also `toggleExplanation()`.
 - **Active Blank.** It is highlighted. While answering, its dropdown is always open beneath it, and no other Blank has one open. The dropdown lists `typeAheadMatches(blank, typed)` with their numbers 1–9 (the number of each form's position among *all* Candidates, so the keys stay stable). It shows `typed` at its top when non-empty and highlights the current choice. Clicking a form calls `choose(form)`.
 - **After grading:**
   - *standard*: green.
   - *marked*: amber, with a short note that the form is marked (e.g. "markiert").
   - *wrong*: red, showing the chosen form struck through (or "—" if none) followed by the Observed form.
-- **Explanations** open inline: the line breaks under the Blank and shows a full-width box with the Observed form, what the learner chose if wrong or marked, and the steps as a numbered list. An empty `explanation` shows "Keine Erklärung." (wording free).
+- **Explanations** open inline: the line breaks under the Blank and shows a full-width box with the Observed form (followed by its Lemma in muted text when the two differ), what the learner chose if wrong or marked, and the steps as a numbered list. An empty `explanation` shows "Keine Erklärung." (wording free).
 - **Command row:** Submit (↵), Reset (Mod R), New sentence (Mod ↵), All explanations (Mod E). The last is shown as unavailable while answering. The Explain button, its "add an API key" toast and the `canExplain` styling go.
 - The existing "All correct!" toast and focus handling stay where they still apply. There is no text input to focus any more.
 
@@ -232,6 +233,6 @@ Split into these issues, in order. Each leaves the app building and its tests gr
 
 ## Out of scope
 
-- Using `topics`, `lemma`, `role` or `rejected` (statistics, filtering, spaced repetition).
+- Using `topics`, `role` or `rejected` (statistics, filtering, spaced repetition).
 - Migrating old prefix-format decl files.
 - Changes to the analyzer itself, apart from writing `format_version`, which is your job on the analyzer side.

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { type Blank, gradeOf, typeAheadMatches } from "$lib/blanks";
+import { type Blank, blankWidth, gradeOf, typeAheadMatches } from "$lib/blanks";
 
 const blank = (observed: string, correct: Blank["correct"], candidates: string[]): Blank => ({
     observed,
     correct,
+    lemma: "der",
     candidates,
     explanation: [],
 });
@@ -71,3 +72,20 @@ describe("typeAheadMatches", () => {
         expect(typeAheadMatches(ART, "iex")).toEqual([]);
     });
 });
+
+describe("blankWidth", () => {
+    const ART = { ...blank("dem", { dem: "standard" }, ["der", "dem", "dieses"]), lemma: "dieser" };
+
+    it("fits the longest Candidate form", () => {
+        expect(blankWidth({ ...ART, lemma: "der" })).toBe(6);
+    });
+
+    it("fits a Lemma longer than every Candidate form", () => {
+        expect(blankWidth({ ...ART, candidates: ["dem", "den"], lemma: "römisch-deutsch" })).toBe(15);
+    });
+
+    it("counts a Lemma of the same length once", () => {
+        expect(blankWidth(ART)).toBe(6);
+    });
+});
+

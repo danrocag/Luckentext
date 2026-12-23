@@ -21,6 +21,8 @@ const NOT_STEPS = "its explanation is missing or is not a list of text";
  */
 const BlankFieldsSchema = z.object({
     observed: z.string("its observed form is missing or is not text"),
+    /** The dictionary form of the word, shown in the empty Blank. */
+    lemma: z.string("its lemma is missing or is not text"),
     candidates: z.array(z.string(NOT_FORMS), NOT_FORMS),
     correct: z.record(z.string(), VerdictSchema, "its correct forms are missing or are not a map from forms to Verdicts"),
     explanation: z.array(z.string(NOT_STEPS), NOT_STEPS),
@@ -70,6 +72,11 @@ export function blanksOf(sentence: Sentence): Blank[] {
 export function gradeOf(blank: Blank, form: string | null): Grade {
     if (form === null || !Object.hasOwn(blank.correct, form)) return "wrong";
     return blank.correct[form];
+}
+
+/** How many characters a Blank must fit: its longest Candidate form, or its Lemma if that is longer. */
+export function blankWidth(blank: Blank): number {
+    return Math.max(blank.lemma.length, ...blank.candidates.map((form) => form.length));
 }
 
 /**

@@ -6,6 +6,7 @@ import type { Blank, Sentence } from "$lib/blanks";
 /** Two Candidate forms, one correct. */
 const EIN: Blank = {
     observed: "ein",
+    lemma: "ein",
     candidates: ["einen", "ein"],
     correct: { ein: "standard" },
     explanation: ["„Hund“ ist hier Nominativ."],
@@ -14,6 +15,7 @@ const EIN: Blank = {
 /** Three Candidate forms, one correct. */
 const DEM: Blank = {
     observed: "dem",
+    lemma: "der",
     candidates: ["den", "dem", "des"],
     correct: { dem: "standard" },
     explanation: ["„helfen“ regiert den Dativ."],
@@ -22,6 +24,7 @@ const DEM: Blank = {
 /** A standard and a marked form. */
 const DES: Blank = {
     observed: "des",
+    lemma: "der",
     candidates: ["des", "dem"],
     correct: { des: "standard", dem: "marked" },
     explanation: ["„wegen“ regiert den Genitiv.", "Der Dativ ist umgangssprachlich."],

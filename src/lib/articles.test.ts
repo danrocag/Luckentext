@@ -10,6 +10,7 @@ import type { Blank } from "$lib/blanks";
 
 const blank = (): Blank => ({
     observed: "dem",
+    lemma: "der",
     candidates: ["dem", "den"],
     correct: { dem: "standard" },
     explanation: [],
