@@ -6,13 +6,13 @@
  // Menu items.
  const items = [
   {
-   title: "Home",
-   url: "/",
+   title: "Sources",
+   url: "sources",
    icon: Files,
   },
     {
-   title: "Sentence",
-   url: "sentence",
+   title: "Exercises",
+   url: "/",
    icon: SportsShoeIcon
   },
  ];

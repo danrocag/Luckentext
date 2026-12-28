@@ -9,9 +9,8 @@
 
 <Sidebar.Provider>
   <AppSidebar />
-  <main class="m-5">
+  <main class="m-5 overflow-y-scroll">
     {@render children?.()}
   </main>
 </Sidebar.Provider>
-<!-- The app has no dark mode switch yet, so mode-watcher is not set up. -->
 <Toaster theme="light" />
