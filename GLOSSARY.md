@@ -1,4 +1,4 @@
-# Declinator
+# Luckentext
 
 An app for practising German declension by choosing the right form of words in real sentences. Its Articles come from the Declension Analyzer, whose glossary these terms follow where they overlap.
 

@@ -4,7 +4,7 @@ Status: split into issues (section 8)
 
 ## Summary
 
-Declinator moves from "complete the word after its prefix" to "choose the word's form from its Candidate forms". Articles now come from the external [Declension Analyzer](https://github.com/danrocag/declension_analyzer) and carry an Explanation for every Blank. The language-model explainer, its API key and the Settings page go away.
+Luckentext moves from "complete the word after its prefix" to "choose the word's form from its Candidate forms". Articles now come from the external [Declension Analyzer](https://github.com/danrocag/declension_analyzer) and carry an Explanation for every Blank. The language-model explainer, its API key and the Settings page go away.
 
 Terms follow [GLOSSARY.md](../../GLOSSARY.md): **Blank**, **Observed form**, **Candidate form**, **Verdict**, **Distractor**, **Explanation**. "Hole" and the prefix model disappear from code and text. Code identifiers follow the glossary (`Blank`, `candidates`, `observed`, …).
 

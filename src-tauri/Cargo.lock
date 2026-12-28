@@ -659,7 +659,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "declinator"
+name = "luckentext"
 version = "0.1.0"
 dependencies = [
  "serde",
