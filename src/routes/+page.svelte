@@ -1,12 +1,11 @@
 <script lang="ts">
     import Sentence from "$lib/components/Sentence.svelte";
-    import { articles } from "$lib/articles.tauri";
-    import { notices } from "$lib/notices.tauri";
+    import { platform } from "#platform";
     import { createPracticeSession } from "$lib/practice.svelte.js";
 
     const session = createPracticeSession({
-        store: articles,
-        report: (text) => void notices.error(text),
+        store: platform.articles,
+        report: (text) => void platform.notices.error(text),
     });
     session.start();
 </script>

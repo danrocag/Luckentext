@@ -3,6 +3,12 @@
   "version": "0.1.0",
   "description": "",
   "type": "module",
+  "imports": {
+    "#platform": {
+      "types": "./src/lib/platform/desktop.ts",
+      "luckentext-desktop": "./src/lib/platform/desktop.ts"
+    }
+  },
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",

@@ -1,13 +1,21 @@
 import tailwindcss from "@tailwindcss/vite";
-import { defineConfig } from "vite";
+import { defaultClientConditions, defaultServerConditions, defineConfig } from "vite";
 import { sveltekit } from "@sveltejs/kit/vite";
 // @ts-expect-error type error without @types/node package
 import process from "node:process";
+import { target } from "./platform.config.js";
+
 const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
 export default defineConfig(() => ({
   plugins: [tailwindcss(), sveltekit()],
+
+  // Decides which module `#platform` means; see "imports" in package.json.
+  // Setting conditions replaces Vite's defaults, so they are listed again, and
+  // the server build and Vitest read only the `ssr` list.
+  resolve: { conditions: [...defaultClientConditions, `luckentext-${target}`] },
+  ssr: { resolve: { conditions: [...defaultServerConditions, `luckentext-${target}`] } },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //

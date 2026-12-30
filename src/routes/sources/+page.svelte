@@ -4,9 +4,11 @@
   import File from "@lucide/svelte/icons/file";
   import Trash2 from "@lucide/svelte/icons/trash-2";
   import { type ArticleMetadata } from "$lib/articles";
-  import { articles, importDeclFile, pickDeclFile } from "$lib/articles.tauri";
   import { messageOf } from "$lib/notices";
-  import { notices } from "$lib/notices.tauri";
+  import type { Editing } from "$lib/platform/platform";
+  import { platform } from "#platform";
+
+  const { articles, notices, editing } = platform;
 
   let source_files = $state<ArticleMetadata[]>([]);
   let unreadable = $state(0);
@@ -25,12 +27,10 @@
     }
   }
 
-  async function add_file_from_dialog() {
+  async function add_file_from_dialog(editing: Editing) {
     try {
-      const fpath = await pickDeclFile();
-      if (fpath === null) return; // the learner cancelled the dialog
       try {
-        await importDeclFile(fpath);
+        await editing.importArticle();
       } finally {
         // Also after a failure: a replacement may have been written only in part.
         await refresh();
@@ -40,11 +40,11 @@
     }
   }
 
-  async function delete_article(article: ArticleMetadata) {
+  async function delete_article(editing: Editing, article: ArticleMetadata) {
     try {
       if (!(await notices.confirm(`Delete "${article.title}"? Your progress on it is deleted too.`))) return;
       try {
-        await articles.deleteArticle(article.ref);
+        await editing.deleteArticle(article.ref);
       } finally {
         // Also after a failure: the Progress may be gone though the Article stayed.
         await refresh();
@@ -59,7 +59,9 @@
 
 <div class="flex flex-col gap-4">
   <div class="flex flex-row">
-    <Button onclick={add_file_from_dialog}>Add File</Button>
+    {#if editing}
+      <Button onclick={() => add_file_from_dialog(editing)}>Add File</Button>
+    {/if}
     <Button onclick={refresh}>Refresh</Button>
   </div>
   {#if unreadable > 0}
@@ -79,11 +81,13 @@
           <Attachment.Title>{file.title}</Attachment.Title>
           <Attachment.Description>Origin: {file.origin}, {Intl.NumberFormat("de-DE",{style: "percent"}).format(file.completed)}</Attachment.Description>
         </Attachment.Content>
-        <Attachment.Actions>
-          <Attachment.Action title="Delete" onclick={() => delete_article(file)}>
-            <Trash2 />
-          </Attachment.Action>
-        </Attachment.Actions>
+        {#if editing}
+          <Attachment.Actions>
+            <Attachment.Action title="Delete" onclick={() => delete_article(editing, file)}>
+              <Trash2 />
+            </Attachment.Action>
+          </Attachment.Actions>
+        {/if}
       </Attachment.Root>
     {/each}
   </div>
