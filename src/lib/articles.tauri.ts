@@ -1,5 +1,6 @@
 import { BaseDirectory, mkdir, readDir, readTextFile, remove, writeTextFile } from "@tauri-apps/plugin-fs";
 import { path } from "@tauri-apps/api";
+import { open } from "@tauri-apps/plugin-dialog";
 import {
     type ArticleRef,
     type EditableArticleFiles,
@@ -85,3 +86,17 @@ export const articles = createEditableArticleStore(createTauriArticleFiles(), cr
 
 /** Imports the decl file at `path`, an absolute path picked by the learner. */
 export const importDeclFile = createDeclImporter(articles, (path) => readTextFile(path));
+
+/** Asks the learner for a decl file. Null means they cancelled. */
+export async function pickDeclFile(): Promise<string | null> {
+    return open({
+        multiple: false,
+        directory: false,
+        filters: [
+            {
+                name: "Declension Analyzer Article",
+                extensions: ["json", "decl"],
+            },
+        ],
+    });
+}

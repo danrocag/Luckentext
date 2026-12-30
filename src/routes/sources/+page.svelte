@@ -2,20 +2,16 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import * as Attachment from "$lib/components/ui/attachment/index.js";
   import File from "@lucide/svelte/icons/file";
-  import { open } from "@tauri-apps/plugin-dialog";
   import { type ArticleMetadata } from "$lib/articles";
-  import { articles, importDeclFile } from "$lib/articles.tauri";
-  import { message } from "@tauri-apps/plugin-dialog";
+  import { articles, importDeclFile, pickDeclFile } from "$lib/articles.tauri";
+  import { messageOf } from "$lib/notices";
+  import { notices } from "$lib/notices.tauri";
 
   let source_files = $state<ArticleMetadata[]>([]);
   let unreadable = $state(0);
 
   function report(e: unknown) {
-    if (e instanceof Error) {
-      message(e.message);
-    } else {
-      message("Unknown exception thrown");
-    }
+    notices.error(messageOf(e));
   }
 
   async function refresh() {
@@ -30,16 +26,7 @@
 
   async function add_file_from_dialog() {
     try {
-      const fpath = await open({
-        multiple: false,
-        directory: false,
-        filters: [
-          {
-            name: "Declension Analyzer Article",
-            extensions: ["json", "decl"],
-          },
-        ],
-      });
+      const fpath = await pickDeclFile();
       if (fpath === null) return; // the learner cancelled the dialog
       await importDeclFile(fpath);
       await refresh();

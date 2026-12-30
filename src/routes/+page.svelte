@@ -1,12 +1,12 @@
 <script lang="ts">
-    import { message } from "@tauri-apps/plugin-dialog";
     import Sentence from "$lib/components/Sentence.svelte";
     import { articles } from "$lib/articles.tauri";
+    import { notices } from "$lib/notices.tauri";
     import { createPracticeSession } from "$lib/practice.svelte.js";
 
     const session = createPracticeSession({
         store: articles,
-        report: (text) => void message(text),
+        report: (text) => void notices.error(text),
     });
     session.start();
 </script>

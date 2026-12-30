@@ -5,6 +5,7 @@
 
 import type { ArticleStore, SentenceRef } from "$lib/articles";
 import { type Blank, type Grade, type Sentence, blanksOf, gradeOf, typeAheadMatches } from "$lib/blanks";
+import { messageOf } from "$lib/notices";
 
 /** `empty` means the store has no readable Article. */
 export type PracticePhase = "loading" | "empty" | "answering" | "graded" | "failed";
@@ -288,11 +289,4 @@ export function createPracticeSession({ store, report }: PracticeSessionDeps): P
         reset,
         newSentence,
     };
-}
-
-/** What the learner is told about a failure. */
-function messageOf(error: unknown): string {
-    if (error instanceof Error) return error.message;
-    if (typeof error === "string") return error;
-    return "Something went wrong.";
 }
