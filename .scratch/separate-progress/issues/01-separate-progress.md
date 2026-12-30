@@ -1,6 +1,6 @@
 # Separate Progress from Articles
 
-Status: ready-for-agent
+Status: closed
 
 ## What
 

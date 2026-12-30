@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { type SentenceRef, createArticleStore, createMemoryArticleFiles } from "$lib/articles";
+import {
+    type SentenceRef,
+    createEditableArticleStore,
+    createMemoryArticleFiles,
+    createMemoryProgressRecords,
+} from "$lib/articles";
 import { type PracticeSession, type PracticeSessionDeps, createPracticeSession } from "$lib/practice.svelte.js";
 import type { Blank, Sentence } from "$lib/blanks";
 
@@ -79,7 +84,7 @@ async function setup(...picks: Name[]) {
     // Each pick rolls for the Article, then for the Sentence within it.
     const rolls = picks.flatMap((name) => [0, (NAMES.indexOf(name) + 0.5) / NAMES.length]);
     const files = createMemoryArticleFiles();
-    const store = createArticleStore(files, () => rolls.shift() ?? 0);
+    const store = createEditableArticleStore(files, createMemoryProgressRecords(), () => rolls.shift() ?? 0);
     const article = await store.addArticle({
         format_version: 1,
         title: "Übungen",

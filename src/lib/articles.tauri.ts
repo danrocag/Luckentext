@@ -1,22 +1,35 @@
-import { BaseDirectory, mkdir, readDir, readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
+import { BaseDirectory, mkdir, readDir, readTextFile, remove, writeTextFile } from "@tauri-apps/plugin-fs";
 import { path } from "@tauri-apps/api";
-import { type ArticleFiles, createArticleStore, createDeclImporter } from "$lib/articles";
+import {
+    type ArticleRef,
+    type EditableArticleFiles,
+    type ProgressRecords,
+    EXTENSION,
+    createDeclImporter,
+    createEditableArticleStore,
+} from "$lib/articles";
 
-/** The only code that knows where Articles live on disk. */
-function createTauriArticleFiles(): ArticleFiles {
-    const dir = "db";
-    const baseDir = BaseDirectory.AppData;
+const baseDir = BaseDirectory.AppData;
 
-    // Remembered so mkdir runs once per app session; forgotten on failure so
-    // the next store call tries again.
+/**
+ * Makes `dir` before its first use. Remembered so mkdir runs once per app
+ * session; forgotten on failure so the next store call tries again.
+ */
+function dirMaker(dir: string): () => Promise<void> {
     let ready: Promise<void> | undefined;
-    function ensureDir(): Promise<void> {
+    return () => {
         ready ??= mkdir(dir, { baseDir, recursive: true }).catch((e) => {
             ready = undefined;
             throw e;
         });
         return ready;
-    }
+    };
+}
+
+/** The only code that knows where Articles live on disk. */
+function createTauriArticleFiles(): EditableArticleFiles {
+    const dir = "db";
+    const ensureDir = dirMaker(dir);
 
     return {
         async list() {
@@ -35,8 +48,40 @@ function createTauriArticleFiles(): ArticleFiles {
     };
 }
 
+/** The only code that knows where Progress lives on disk. */
+function createTauriProgressRecords(): ProgressRecords {
+    const dir = "progress";
+    const ensureDir = dirMaker(dir);
+    const nameOf = (ref: ArticleRef) => ref.slice(0, -EXTENSION.length) + ".json";
+
+    // Not the plugin's `exists`: it answers false on an I/O error too, which
+    // would pass an unreadable record off as a missing one and overwrite it.
+    async function isThere(name: string): Promise<boolean> {
+        await ensureDir();
+        const entries = await readDir(dir, { baseDir });
+        return entries.some((entry) => entry.name === name);
+    }
+
+    return {
+        async read(ref) {
+            const name = nameOf(ref);
+            if (!(await isThere(name))) return null;
+            return readTextFile(await path.join(dir, name), { baseDir });
+        },
+        async write(ref, text) {
+            await ensureDir();
+            await writeTextFile(await path.join(dir, nameOf(ref)), text, { baseDir });
+        },
+        async remove(ref) {
+            const name = nameOf(ref);
+            if (!(await isThere(name))) return;
+            await remove(await path.join(dir, name), { baseDir });
+        },
+    };
+}
+
 /** The app's Article store. Creating it does no I/O. */
-export const articles = createArticleStore(createTauriArticleFiles());
+export const articles = createEditableArticleStore(createTauriArticleFiles(), createTauriProgressRecords());
 
 /** Imports the decl file at `path`, an absolute path picked by the learner. */
 export const importDeclFile = createDeclImporter(articles, (path) => readTextFile(path));

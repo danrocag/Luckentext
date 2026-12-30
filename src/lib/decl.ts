@@ -1,5 +1,5 @@
-// The decl file format: the Declension Analyzer's output (format_version 1),
-// plus the `completed` list the store owns.
+// The decl file format: the Declension Analyzer's output (format_version 1).
+// Progress is not part of it.
 
 import { z } from "zod";
 import { type Piece, PieceSchema, isBlank } from "$lib/blanks";
@@ -7,8 +7,6 @@ import { type Piece, PieceSchema, isBlank } from "$lib/blanks";
 const NOT_TEXT = "it is missing or is not text";
 
 const OLD_FORMAT = "this file is in an old format and must be regenerated with the Declension Analyzer";
-
-const NOT_COMPLETED = "it is not a list of sentence numbers";
 
 /** Where the Blank comes among the options of `PieceSchema`, a union of text and Blank. */
 const BLANK_OPTION = 1;
@@ -21,27 +19,14 @@ export const SentenceSchema = z
  * An Article with no Sentences is invalid. Fields the app does not use, such
  * as `rejected` or a Blank's `topics`, are not checked.
  */
-export const ArticleSchema = z
-    .object({
-        format_version: z.literal(1, {
-            error: (issue) => (issue.input === undefined ? OLD_FORMAT : "only version 1 is supported"),
-        }),
-        title: z.string(NOT_TEXT),
-        origin: z.string(NOT_TEXT),
-        sentences: z.array(SentenceSchema, "the article has no list of sentences").min(1, "the article has no sentences"),
-        /** The indices of the completed Sentences. Absent means none. */
-        completed: z.array(z.number(NOT_COMPLETED).int(NOT_COMPLETED).nonnegative(NOT_COMPLETED), NOT_COMPLETED).optional(),
-    })
-    .superRefine(({ sentences, completed = [] }, ctx) => {
-        if (completed.some((index) => index >= sentences.length)) {
-            ctx.addIssue({ code: "custom", path: ["completed"], message: NOT_COMPLETED });
-            return;
-        }
-        const repeated = completed.find((index, i) => completed.indexOf(index) !== i);
-        if (repeated !== undefined) {
-            ctx.addIssue({ code: "custom", path: ["completed"], message: `sentence ${repeated + 1} is listed twice` });
-        }
-    });
+export const ArticleSchema = z.object({
+    format_version: z.literal(1, {
+        error: (issue) => (issue.input === undefined ? OLD_FORMAT : "only version 1 is supported"),
+    }),
+    title: z.string(NOT_TEXT),
+    origin: z.string(NOT_TEXT),
+    sentences: z.array(SentenceSchema, "the article has no list of sentences").min(1, "the article has no sentences"),
+});
 
 export type Article = z.infer<typeof ArticleSchema>;
 

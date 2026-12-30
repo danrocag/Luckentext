@@ -44,15 +44,21 @@ describe("parseDecl", () => {
         expect(parseDecl(decl(extra))).toEqual({ ok: true, article: article(extra) });
     });
 
-    it("accepts an empty explanation, a marked form and a completed list", () => {
+    it("accepts an empty explanation and a marked form", () => {
         const fields = {
             sentences: [
                 ["Wegen ", blank({ observed: "dem", correct: { des: "standard", dem: "marked" }, candidates: ["des", "dem"], explanation: [] })],
                 [blank()],
             ],
-            completed: [1, 0],
         };
         expect(parseDecl(decl(fields)).ok).toBe(true);
+    });
+
+    it.each([
+        ["a list", [1, 0]],
+        ["nonsense", { nonsense: [-1, 0.5, "a"] }],
+    ])("accepts and ignores a completed field that is %s", (_name, completed) => {
+        expect(parseDecl(decl({ completed }))).toEqual({ ok: true, article: article({ completed }) });
     });
 
     describe("the reason an Article is invalid", () => {
@@ -84,10 +90,6 @@ describe("parseDecl", () => {
             ["a missing lemma", second(blank({ lemma: undefined })), "Sentence 2, Blank 1: its lemma is missing or is not text"],
             ["a non-text lemma", second(blank(), blank({ lemma: ["der"] })), "Sentence 2, Blank 2: its lemma is missing or is not text"],
             ["an unknown Verdict", second(blank({ correct: { dem: "ok" } })), 'Sentence 2, Blank 1: a Verdict must be "standard" or "marked"'],
-            ["completed that is not a list", decl({ completed: true }), "completed: it is not a list of sentence numbers"],
-            ["a completed index out of range", decl({ completed: [1] }), "completed: it is not a list of sentence numbers"],
-            ["a completed index that is not an integer", decl({ completed: [0.5] }), "completed: it is not a list of sentence numbers"],
-            ["a repeated completed index", decl({ sentences: [[blank()], [blank()]], completed: [0, 0] }), "completed: sentence 1 is listed twice"],
         ])("names %s", (_name, input, reason) => {
             expect(parseDecl(input)).toEqual({ ok: false, reason });
         });

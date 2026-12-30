@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Blank, blankWidth, gradeOf, typeAheadMatches } from "$lib/blanks";
+import { type Blank, blankWidth, gradeOf, originalText, typeAheadMatches } from "$lib/blanks";
 
 const blank = (observed: string, correct: Blank["correct"], candidates: string[]): Blank => ({
     observed,
@@ -89,3 +89,15 @@ describe("blankWidth", () => {
     });
 });
 
+describe("originalText", () => {
+    const DEM = blank("dem", { dem: "standard" }, ["dem", "den"]);
+    const DES = blank("des Wetters", { "des Wetters": "standard" }, ["des Wetters", "dem Wetter"]);
+
+    it.each([
+        ["text and Blanks in order", ["Mit ", DEM, " Hund."], "Mit dem Hund."],
+        ["a Blank at the start, one at the end and two in a row", [DES, " wegen ", DEM, DEM], "des Wetters wegen demdem"],
+        ["only a Blank", [DEM], "dem"],
+    ])("joins %s", (_name, sentence, text) => {
+        expect(originalText(sentence)).toBe(text);
+    });
+});

@@ -1,4 +1,5 @@
-import type { Sentence } from "$lib/blanks";
+import { z } from "zod";
+import { type Sentence, originalText } from "$lib/blanks";
 import { type Article, checkArticle, parseDecl } from "$lib/decl";
 
 export type { Article } from "$lib/decl";
@@ -36,18 +37,35 @@ export type ArticleFiles = {
     /** Names in the store directory. */
     list(): Promise<string[]>;
     read(name: string): Promise<string>;
+}
+
+export type EditableArticleFiles = ArticleFiles & {
     write(name: string, text: string): Promise<void>;
 }
 
+/** One text record per Article. */
+export type ProgressRecords = {
+    /** Null when there is no record. Rejects when it exists but cannot be read. */
+    read(ref: ArticleRef): Promise<string | null>;
+    write(ref: ArticleRef, text: string): Promise<void>;
+    /** Does nothing when there is no record. */
+    remove(ref: ArticleRef): Promise<void>;
+}
+
+/** All the web version will need. The Practice session uses a subset of it. */
 export type ArticleStore = {
-    addArticle(article: Article): Promise<ArticleRef>;
     listArticles(): Promise<{ articles: ArticleMetadata[]; unreadable: number }>;
     getSentence(ref: SentenceRef): Promise<Sentence>;
     markCompleted(ref: SentenceRef): Promise<void>;
     randomSentence(): Promise<SentenceRef | null>;
 }
 
-export function createMemoryArticleFiles(initial: Record<string, string> = {}): ArticleFiles {
+/** Editable store for use in desktop. */
+export type EditableArticleStore = ArticleStore & {
+    addArticle(article: Article): Promise<ArticleRef>;
+}
+
+export function createMemoryArticleFiles(initial: Record<string, string> = {}): EditableArticleFiles {
     const files = new Map<string, string>(Object.entries(initial));
     return {
         async list() {
@@ -64,7 +82,23 @@ export function createMemoryArticleFiles(initial: Record<string, string> = {}): 
     };
 }
 
-const EXTENSION = ".decl";
+export function createMemoryProgressRecords(initial: Record<ArticleRef, string> = {}): ProgressRecords {
+    const records = new Map<ArticleRef, string>(Object.entries(initial));
+    return {
+        async read(ref) {
+            return records.get(ref) ?? null;
+        },
+        async write(ref, text) {
+            records.set(ref, text);
+        },
+        async remove(ref) {
+            records.delete(ref);
+        },
+    };
+}
+
+/** Ends the name of every Article file, and so every ref. */
+export const EXTENSION = ".decl";
 
 function slug(title: string): string {
     const s = title
@@ -82,45 +116,62 @@ function isSameArticle(a: Article, b: Article): boolean {
     return a.title === b.title && a.origin === b.origin;
 }
 
+const ProgressSchema = z.object({
+    version: z.literal(1),
+    /** The original texts of the completed Sentences. */
+    completed: z.array(z.string()),
+});
+
+/** A missing or damaged record holds nothing, so the next completion overwrites it. */
+function completedIn(record: string | null): string[] {
+    if (record === null) return [];
+    try {
+        return ProgressSchema.parse(JSON.parse(record)).completed;
+    } catch {
+        return [];
+    }
+}
+
+type Stored = { ref: ArticleRef, article: Article };
+
+/** Stray files are skipped here, so no caller ever sees one. */
+async function articleNames(files: ArticleFiles): Promise<string[]> {
+    const names = await files.list();
+    return names.filter((name) => name.endsWith(EXTENSION)).sort();
+}
+
+async function readArticle(files: ArticleFiles, name: string): Promise<Article | null> {
+    try {
+        const parsed = parseDecl(await files.read(name));
+        return parsed.ok ? parsed.article : null;
+    } catch {
+        return null;
+    }
+}
+
+async function readAll(files: ArticleFiles): Promise<{ readable: Stored[], unreadable: number, names: string[] }> {
+    const names = await articleNames(files);
+    const articles = await Promise.all(names.map((name) => readArticle(files, name)));
+    const readable: Stored[] = [];
+    articles.forEach((article, i) => {
+        if (article !== null) readable.push({ ref: names[i], article });
+    });
+    return { readable, unreadable: names.length - readable.length, names };
+}
+
 export function createArticleStore(
     files: ArticleFiles,
+    progress: ProgressRecords,
     random: () => number = Math.random,
 ): ArticleStore {
-    type Stored = { ref: ArticleRef, article: Article };
-
-    /** Stray files are skipped here, so no caller ever sees one. */
-    async function articleNames(): Promise<string[]> {
-        const names = await files.list();
-        return names.filter((name) => name.endsWith(EXTENSION)).sort();
-    }
-
-    async function readArticle(name: string): Promise<Article | null> {
-        try {
-            const parsed = parseDecl(await files.read(name));
-            return parsed.ok ? parsed.article : null;
-        } catch {
-            return null;
-        }
-    }
-
-    async function readAll(): Promise<{ readable: Stored[], unreadable: number, names: string[] }> {
-        const names = await articleNames();
-        const articles = await Promise.all(names.map(readArticle));
-        const readable: Stored[] = [];
-        articles.forEach((article, i) => {
-            if (article !== null) readable.push({ ref: names[i], article });
-        });
-        return { readable, unreadable: names.length - readable.length, names };
-    }
-
     async function resolve(ref: SentenceRef): Promise<Article> {
         const stale = new ArticleStoreError(
             "stale-ref",
             "This sentence is no longer available. Try a new sentence.",
         );
-        const names = await articleNames();
+        const names = await articleNames(files);
         if (!names.includes(ref.article)) throw stale;
-        const article = await readArticle(ref.article);
+        const article = await readArticle(files, ref.article);
         if (article === null) throw stale;
         if (!Number.isInteger(ref.index) || ref.index < 0 || ref.index >= article.sentences.length) {
             throw stale;
@@ -128,6 +179,51 @@ export function createArticleStore(
         return article;
     }
 
+    return {
+        async listArticles() {
+            const { readable, unreadable } = await readAll(files);
+            const articles = await Promise.all(readable.map(async ({ ref, article }) => {
+                const texts = new Set(completedIn(await progress.read(ref)));
+                const completed = article.sentences.filter((sentence) => texts.has(originalText(sentence)));
+                return {
+                    ref,
+                    title: article.title,
+                    origin: article.origin,
+                    completed: completed.length / article.sentences.length,
+                };
+            }));
+            return { articles, unreadable };
+        },
+
+        async getSentence(ref) {
+            const article = await resolve(ref);
+            return article.sentences[ref.index];
+        },
+
+        async markCompleted(ref) {
+            const article = await resolve(ref);
+            const text = originalText(article.sentences[ref.index]);
+            // A failed read must reject here: writing anyway would lose what the record holds.
+            const completed = completedIn(await progress.read(ref.article));
+            if (completed.includes(text)) return;
+            await progress.write(ref.article, JSON.stringify({ version: 1, completed: [...completed, text] }));
+        },
+
+        async randomSentence() {
+            const { readable } = await readAll(files);
+            if (readable.length === 0) return null;
+            const pick = (length: number) => Math.min(Math.floor(random() * length), length - 1);
+            const { ref, article } = readable[pick(readable.length)];
+            return { article: ref, index: pick(article.sentences.length) };
+        },
+    };
+}
+
+export function createEditableArticleStore(
+    files: EditableArticleFiles,
+    progress: ProgressRecords,
+    random?: () => number,
+): EditableArticleStore {
     function mintRef(title: string, names: string[]): ArticleRef {
         // Compared case-insensitively, as the real directory may be.
         const taken = new Set(names.map((name) => name.toLowerCase()));
@@ -140,6 +236,8 @@ export function createArticleStore(
     }
 
     return {
+        ...createArticleStore(files, progress, random),
+
         async addArticle(article) {
             const checked = checkArticle(article);
             if (!checked.ok) {
@@ -148,7 +246,7 @@ export function createArticleStore(
                     `This article cannot be used for practice: ${checked.reason}.`,
                 );
             }
-            const { readable, names } = await readAll();
+            const { readable, names } = await readAll(files);
             if (readable.some((stored) => isSameArticle(stored.article, article))) {
                 throw new ArticleStoreError(
                     "duplicate",
@@ -156,40 +254,11 @@ export function createArticleStore(
                 );
             }
             const ref = mintRef(article.title, names);
+            // A ref can be reused, so clear what an earlier Article may have left, and do
+            // it first: if that fails, no Article must be there to inherit it.
+            await progress.remove(ref);
             await files.write(ref, JSON.stringify(article));
             return ref;
-        },
-
-        async listArticles() {
-            const { readable, unreadable } = await readAll();
-            const articles = readable.map(({ ref, article }) => ({
-                ref,
-                title: article.title,
-                origin: article.origin,
-                completed: (article.completed?.length ?? 0) / article.sentences.length,
-            }));
-            return { articles, unreadable };
-        },
-
-        async getSentence(ref) {
-            const article = await resolve(ref);
-            return article.sentences[ref.index];
-        },
-
-        async markCompleted(ref) {
-            const article = await resolve(ref);
-            const completed = article.completed ?? [];
-            if (completed.includes(ref.index)) return;
-            article.completed = [...completed, ref.index];
-            await files.write(ref.article, JSON.stringify(article));
-        },
-
-        async randomSentence() {
-            const { readable } = await readAll();
-            if (readable.length === 0) return null;
-            const pick = (length: number) => Math.min(Math.floor(random() * length), length - 1);
-            const { ref, article } = readable[pick(readable.length)];
-            return { article: ref, index: pick(article.sentences.length) };
         },
     };
 }
@@ -199,7 +268,7 @@ export function createArticleStore(
  * the store. `readText` reads the file the learner picked, wherever it is.
  */
 export function createDeclImporter(
-    store: Pick<ArticleStore, "addArticle">,
+    store: Pick<EditableArticleStore, "addArticle">,
     readText: (path: string) => Promise<string>,
 ): (path: string) => Promise<ArticleRef> {
     return async (path) => {

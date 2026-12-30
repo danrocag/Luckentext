@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
     type Article,
     ArticleStoreError,
-    createArticleStore,
     createDeclImporter,
+    createEditableArticleStore,
     createMemoryArticleFiles,
+    createMemoryProgressRecords,
 } from "$lib/articles";
 import type { Blank } from "$lib/blanks";
 
@@ -24,7 +25,7 @@ const article = (title: string, sentences = 2, origin = "Quelle"): Article => ({
 });
 
 const newStore = (initial: Record<string, string> = {}, random?: () => number) =>
-    createArticleStore(createMemoryArticleFiles(initial), random);
+    createEditableArticleStore(createMemoryArticleFiles(initial), createMemoryProgressRecords(), random);
 
 /** Resolves to the error's kind, so a wrong error class fails the test. */
 const kindOf = (promise: Promise<unknown>) =>
@@ -119,7 +120,7 @@ describe("Article store", () => {
 
     it("never overwrites an unreadable file when adding", async () => {
         const files = createMemoryArticleFiles({ "der-hund.decl": "{" });
-        const store = createArticleStore(files);
+        const store = createEditableArticleStore(files, createMemoryProgressRecords());
         const ref = await store.addArticle(article("Der Hund"));
         expect(await files.read("der-hund.decl")).toBe("{");
         expect(await store.listArticles()).toMatchObject({
@@ -162,25 +163,146 @@ describe("Article store", () => {
         expect((await store.listArticles()).articles[0].completed).toBe(0.5);
     });
 
-    it("keeps the completed Sentences' indices in the stored file, once each", async () => {
-        const files = createMemoryArticleFiles();
-        const store = createArticleStore(files);
-        const ref = await store.addArticle(article("Drei", 3));
-        const stored = async () => JSON.parse(await files.read(ref));
-        expect(await stored()).not.toHaveProperty("completed");
+    it("records each completed Sentence's text once and leaves the Article file as it was", async () => {
+        const text = JSON.stringify(article("Drei", 3), null, 2);
+        const files = createMemoryArticleFiles({ "drei.decl": text });
+        const progress = createMemoryProgressRecords();
+        const store = createEditableArticleStore(files, progress);
 
-        await store.markCompleted({ article: ref, index: 2 });
-        expect((await stored()).completed).toEqual([2]);
-        await store.markCompleted({ article: ref, index: 2 });
-        await store.markCompleted({ article: ref, index: 0 });
-        expect((await stored()).completed).toEqual([2, 0]);
+        await store.markCompleted({ article: "drei.decl", index: 2 });
+        await store.markCompleted({ article: "drei.decl", index: 2 });
+        await store.markCompleted({ article: "drei.decl", index: 0 });
+
+        expect(await files.read("drei.decl")).toBe(text);
+        expect(await progress.read("drei.decl")).toBe('{"version":1,"completed":["Satz2 mit dem","Satz0 mit dem"]}');
     });
 
-    it("keeps fields it does not use when marking a Sentence completed", async () => {
+    it.each([
+        ["is not JSON", "{"],
+        ["is JSON of another shape", '["Satz0 mit dem"]'],
+        ["holds something other than texts", '{"version":1,"completed":[0]}'],
+        ["is of another version", '{"version":2,"completed":["Satz0 mit dem"]}'],
+    ])("counts a record that %s as empty, and overwrites it at the next completion", async (_name, record) => {
+        const progress = createMemoryProgressRecords({ "zwei.decl": record });
+        const store = createEditableArticleStore(
+            createMemoryArticleFiles({ "zwei.decl": JSON.stringify(article("Zwei", 2)) }),
+            progress,
+        );
+        expect((await store.listArticles()).articles[0].completed).toBe(0);
+
+        await store.markCompleted({ article: "zwei.decl", index: 1 });
+
+        expect(await progress.read("zwei.decl")).toBe('{"version":1,"completed":["Satz1 mit dem"]}');
+    });
+
+    /** An Article file whose Sentences read "<word> dem", in the given order. */
+    const worded = (...words: string[]) =>
+        JSON.stringify({ ...article("Wörter"), sentences: words.map((word) => [`${word} `, blank()]) });
+
+    it.each([
+        ["moved", ["Neu", "Drei", "Zwei", "Eins"], 0.5],
+        ["changed", ["Eins", "Zwei!", "Drei", "Vier"], 0.25],
+        ["disappeared", ["Zwei", "Drei"], 0.5],
+    ])("gives the fraction of the Sentences there are now when some have %s", async (_name, words, fraction) => {
+        const progress = createMemoryProgressRecords();
+        const before = createEditableArticleStore(
+            createMemoryArticleFiles({ "w.decl": worded("Eins", "Zwei", "Drei", "Vier") }),
+            progress,
+        );
+        await before.markCompleted({ article: "w.decl", index: 0 });
+        await before.markCompleted({ article: "w.decl", index: 1 });
+
+        const after = createEditableArticleStore(createMemoryArticleFiles({ "w.decl": worded(...words) }), progress);
+
+        expect((await after.listArticles()).articles[0].completed).toBe(fraction);
+    });
+
+    it("keeps texts that match no Sentence", async () => {
+        const progress = createMemoryProgressRecords({ "w.decl": '{"version":1,"completed":["Weg dem"]}' });
+        const store = createEditableArticleStore(createMemoryArticleFiles({ "w.decl": worded("Eins") }), progress);
+        expect((await store.listArticles()).articles[0].completed).toBe(0);
+
+        await store.markCompleted({ article: "w.decl", index: 0 });
+
+        expect(await progress.read("w.decl")).toBe('{"version":1,"completed":["Weg dem","Eins dem"]}');
+    });
+
+    it("completes Sentences with the same text together", async () => {
+        const progress = createMemoryProgressRecords();
+        const store = createEditableArticleStore(
+            createMemoryArticleFiles({ "w.decl": worded("Eins", "Zwei", "Eins", "Drei") }),
+            progress,
+        );
+        await store.markCompleted({ article: "w.decl", index: 0 });
+        await store.markCompleted({ article: "w.decl", index: 2 });
+
+        expect((await store.listArticles()).articles[0].completed).toBe(0.5);
+        expect(await progress.read("w.decl")).toBe('{"version":1,"completed":["Eins dem"]}');
+    });
+
+    it("shows no Progress from a completed field in the Article file", async () => {
+        const text = JSON.stringify({ ...article("Alt"), completed: [0, 1] });
+        const store = newStore({ "alt.decl": text });
+        expect((await store.listArticles()).articles[0].completed).toBe(0);
+    });
+
+    /** A store over one Article whose Progress cannot be read, and the writes made to it. */
+    const unreadableProgress = () => {
+        const writes: string[] = [];
+        const progress = createMemoryProgressRecords();
+        const store = createEditableArticleStore(createMemoryArticleFiles({ "w.decl": worded("Eins") }), {
+            ...progress,
+            read: async () => {
+                throw new Error("disk failure");
+            },
+            write: async (_ref, text) => {
+                writes.push(text);
+            },
+        });
+        return { store, writes };
+    };
+
+    it("rejects, and writes nothing, when Progress cannot be read", async () => {
+        const { store, writes } = unreadableProgress();
+        await expect(store.listArticles()).rejects.toThrow("disk failure");
+        await expect(store.markCompleted({ article: "w.decl", index: 0 })).rejects.toThrow("disk failure");
+        expect(writes).toEqual([]);
+    });
+
+    it("reads Sentences without reading Progress", async () => {
+        const { store } = unreadableProgress();
+        expect(await store.randomSentence()).toEqual({ article: "w.decl", index: 0 });
+        expect(await store.getSentence({ article: "w.decl", index: 0 })).toEqual(["Eins ", blank()]);
+    });
+
+    it("does not pass leftover Progress on to a new Article", async () => {
+        const progress = createMemoryProgressRecords({ "zwei.decl": '{"version":1,"completed":["Satz0 mit dem"]}' });
+        const store = createEditableArticleStore(createMemoryArticleFiles(), progress);
+
+        expect(await store.addArticle(article("Zwei"))).toBe("zwei.decl");
+
+        expect((await store.listArticles()).articles[0].completed).toBe(0);
+        expect(await progress.read("zwei.decl")).toBeNull();
+    });
+
+    it("adds no Article when leftover Progress cannot be removed", async () => {
         const files = createMemoryArticleFiles();
-        const store = createArticleStore(files);
+        const store = createEditableArticleStore(files, {
+            ...createMemoryProgressRecords(),
+            remove: async () => {
+                throw new Error("disk failure");
+            },
+        });
+
+        await expect(store.addArticle(article("Zwei"))).rejects.toThrow("disk failure");
+
+        expect(await files.list()).toEqual([]);
+    });
+
+    it("keeps fields it does not use in the stored file", async () => {
+        const files = createMemoryArticleFiles();
+        const store = createEditableArticleStore(files, createMemoryProgressRecords());
         const ref = await store.addArticle({ ...article("Extra", 1), rejected: { "too short": 3 } } as Article);
-        await store.markCompleted({ article: ref, index: 0 });
         expect(JSON.parse(await files.read(ref)).rejected).toEqual({ "too short": 3 });
     });
 

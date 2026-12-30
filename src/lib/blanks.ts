@@ -68,6 +68,15 @@ export function blanksOf(sentence: Sentence): Blank[] {
     return sentence.filter(isBlank);
 }
 
+/**
+ * The sentence as it was written: its text and Observed forms joined in order.
+ * Progress records a Sentence by this, because its index shifts when an
+ * Article changes.
+ */
+export function originalText(sentence: Sentence): string {
+    return sentence.map((piece) => (isBlank(piece) ? piece.observed : piece)).join("");
+}
+
 /** `null` is no choice, which is wrong. */
 export function gradeOf(blank: Blank, form: string | null): Grade {
     if (form === null || !Object.hasOwn(blank.correct, form)) return "wrong";
