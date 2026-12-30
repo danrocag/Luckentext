@@ -1,7 +1,7 @@
 # 1. Storage-agnostic Article store over files
 
 Date: 2026-11-10
-Status: Accepted
+Status: Accepted, partly superseded by [ADR-0003](0003-progress-separate-from-articles.md)
 
 ## Context
 
@@ -33,3 +33,4 @@ Local storage stays as files. Completion stays inside the Article file.
 - Because completion lives in the Article file, an Article's content cannot be replaced without touching its progress. Importing an Article whose title and origin match an existing one is therefore refused.
 - The store is the only place completion progress lives. A remote database of Articles would be an import source, not a second store.
 - 2026-12-20: The stored file is the Declension Analyzer's output (`format_version: 1`) kept as is, plus one top-level field the store owns: `completed`, the list of indices of the completed Sentences. It is absent until a Sentence is completed. See [the choice-exercises spec](../../.scratch/choice-exercises/spec.md).
+- 2026-12-30: Completion no longer lives in the Article file, and importing an Article that already exists can replace it. See [ADR-0003](0003-progress-separate-from-articles.md).

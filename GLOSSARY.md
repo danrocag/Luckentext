@@ -38,3 +38,11 @@ For one Blank, the ordered steps of reasoning that lead to its correct forms. It
 
 **Practice session**:
 One learner working through Sentences one at a time: answering a Sentence, having it graded, then resetting it to try again or moving on to another.
+
+**Progress**:
+Which Sentences of an Article the learner has completed. It belongs to the learner, not to the Article: replacing an Article with a newer version keeps the Progress of every Sentence whose text is unchanged, and deleting an Article deletes its Progress.
+_Avoid_: score, history
+
+**Completed**:
+Said of a Sentence the learner has submitted at least once with no Blank wrong. Resetting it or getting it wrong later does not undo this.
+_Avoid_: done, solved
