@@ -343,6 +343,102 @@ describe("Article store", () => {
         expect(await store.randomSentence()).toEqual({ article: ref, index: 0 });
     });
 
+    it("deletes an Article with its Progress, so importing it again starts at 0", async () => {
+        const files = createMemoryArticleFiles();
+        const progress = createMemoryProgressRecords();
+        const store = createEditableArticleStore(files, progress);
+        const ref = await store.addArticle(article("Zwei"));
+        await store.markCompleted({ article: ref, index: 0 });
+
+        await store.deleteArticle(ref);
+
+        expect(await store.listArticles()).toEqual({ articles: [], unreadable: 0 });
+        expect(await files.list()).toEqual([]);
+        expect(await progress.read(ref)).toBeNull();
+
+        await store.addArticle(article("Zwei"));
+        expect((await store.listArticles()).articles[0].completed).toBe(0);
+    });
+
+    it("keeps the Article when its Progress cannot be removed", async () => {
+        const text = JSON.stringify(article("Zwei"));
+        const files = createMemoryArticleFiles({ "zwei.decl": text });
+        const store = createEditableArticleStore(files, {
+            ...createMemoryProgressRecords(),
+            remove: async () => {
+                throw new Error("disk failure");
+            },
+        });
+
+        await expect(store.deleteArticle("zwei.decl")).rejects.toThrow("disk failure");
+
+        expect(await files.read("zwei.decl")).toBe(text);
+    });
+
+    it("leaves other Articles and their Progress alone when deleting", async () => {
+        const store = newStore();
+        const gone = await store.addArticle(article("Der Hund", 2, "Zeitung"));
+        const kept = await store.addArticle(article("Der Hund", 2, "Buch"));
+        await store.markCompleted({ article: gone, index: 0 });
+        await store.markCompleted({ article: kept, index: 1 });
+
+        await store.deleteArticle(gone);
+
+        expect((await store.listArticles()).articles).toEqual([
+            { ref: kept, title: "Der Hund", origin: "Buch", completed: 0.5 },
+        ]);
+    });
+
+    it("throws stale-ref when deleting what is not an Article, and removes nothing", async () => {
+        const files = createMemoryArticleFiles({ "notes.txt": "junk" });
+        const store = createEditableArticleStore(files, createMemoryProgressRecords());
+
+        expect(await kindOf(store.deleteArticle("gone.decl"))).toBe("stale-ref");
+        expect(await kindOf(store.deleteArticle("notes.txt"))).toBe("stale-ref");
+        await expect(store.deleteArticle("gone.decl")).rejects.toThrow("This article is no longer available.");
+
+        expect(await files.read("notes.txt")).toBe("junk");
+    });
+
+    it("replaces an Article under the same ref, keeping the Progress of unchanged Sentences", async () => {
+        const wordedArticle = (...words: string[]): Article => JSON.parse(worded(...words));
+        const store = newStore();
+        const ref = await store.addArticle(wordedArticle("Eins", "Zwei"));
+        await store.markCompleted({ article: ref, index: 0 });
+        await store.markCompleted({ article: ref, index: 1 });
+
+        expect(await store.replaceArticle(wordedArticle("Neu", "Eins", "Zwei!", "Vier"))).toBe(ref);
+
+        expect((await store.listArticles()).articles).toEqual([
+            { ref, title: "Wörter", origin: "Quelle", completed: 0.25 },
+        ]);
+        expect(await store.getSentence({ article: ref, index: 0 })).toEqual(["Neu ", blank()]);
+    });
+
+    it("throws stale-ref when there is no Article to replace, and adds none", async () => {
+        const text = JSON.stringify(article("Der Hund", 2, "Zeitung"));
+        const files = createMemoryArticleFiles({ "der-hund.decl": text });
+        const store = createEditableArticleStore(files, createMemoryProgressRecords());
+
+        expect(await kindOf(store.replaceArticle(article("Der Hund", 1, "Buch")))).toBe("stale-ref");
+
+        expect(await files.list()).toEqual(["der-hund.decl"]);
+        expect(await files.read("der-hund.decl")).toBe(text);
+    });
+
+    it("refuses to replace an Article with an invalid one", async () => {
+        const text = JSON.stringify(article("Zwei"));
+        const files = createMemoryArticleFiles({ "zwei.decl": text });
+        const store = createEditableArticleStore(files, createMemoryProgressRecords());
+
+        expect(await kindOf(store.replaceArticle(article("Zwei", 0)))).toBe("invalid");
+        await expect(store.replaceArticle(article("Zwei", 0))).rejects.toThrow(
+            "This article cannot be used for practice: the article has no sentences.",
+        );
+
+        expect(await files.read("zwei.decl")).toBe(text);
+    });
+
     it("exposes methods that work unbound", async () => {
         const { addArticle, listArticles } = newStore();
         await addArticle(article("A"));
@@ -351,9 +447,16 @@ describe("Article store", () => {
 });
 
 describe("decl importer", () => {
-    const importer = (text: string) => {
-        const store = newStore();
-        return { store, importDeclFile: createDeclImporter(store, async () => text) };
+    /** `replace` is the learner's answer; `asked` collects what they were asked about. */
+    const importer = (text: string, replace = false) => {
+        const files = createMemoryArticleFiles();
+        const store = createEditableArticleStore(files, createMemoryProgressRecords());
+        const asked: Article[] = [];
+        const importDeclFile = createDeclImporter(store, async () => text, async (article) => {
+            asked.push(article);
+            return replace;
+        });
+        return { files, store, asked, importDeclFile };
     };
 
     it("adds the Article in a decl file", async () => {
@@ -384,9 +487,34 @@ describe("decl importer", () => {
         expect((await store.listArticles()).articles).toEqual([]);
     });
 
-    it("refuses importing the same file twice", async () => {
-        const { importDeclFile } = importer(JSON.stringify(article("Der Hund")));
-        await importDeclFile("/somewhere/hund.decl");
-        expect(await kindOf(importDeclFile("/elsewhere/copy.decl"))).toBe("duplicate");
+    it("changes nothing when the learner declines to replace", async () => {
+        const { files, store, importDeclFile } = importer(JSON.stringify(article("Der Hund", 3)));
+        const ref = await store.addArticle(article("Der Hund", 1));
+        const before = await files.read(ref);
+
+        expect(await importDeclFile("/elsewhere/copy.decl")).toBeNull();
+
+        expect(await files.read(ref)).toBe(before);
+    });
+
+    it("replaces an Article imported before when the learner agrees", async () => {
+        const { files, store, asked, importDeclFile } = importer(JSON.stringify(article("Der Hund", 3)), true);
+        const ref = await store.addArticle(article("Der Hund", 1));
+
+        expect(await importDeclFile("/somewhere/hund.decl")).toBe(ref);
+
+        expect(asked.map((a) => a.title)).toEqual(["Der Hund"]);
+        expect(await files.list()).toEqual(["der-hund.decl"]);
+        expect(JSON.parse(await files.read(ref)).sentences).toHaveLength(3);
+    });
+
+    it("does not ask about a new Article or an invalid file", async () => {
+        const fresh = importer(JSON.stringify(article("Der Hund")));
+        await fresh.importDeclFile("/somewhere/hund.decl");
+        expect(fresh.asked).toEqual([]);
+
+        const invalid = importer(JSON.stringify(article("Leer", 0)));
+        expect(await kindOf(invalid.importDeclFile("/somewhere/leer.decl"))).toBe("invalid");
+        expect(invalid.asked).toEqual([]);
     });
 });

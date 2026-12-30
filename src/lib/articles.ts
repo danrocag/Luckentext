@@ -41,6 +41,7 @@ export type ArticleFiles = {
 
 export type EditableArticleFiles = ArticleFiles & {
     write(name: string, text: string): Promise<void>;
+    remove(name: string): Promise<void>;
 }
 
 /** One text record per Article. */
@@ -63,6 +64,8 @@ export type ArticleStore = {
 /** Editable store for use in desktop. */
 export type EditableArticleStore = ArticleStore & {
     addArticle(article: Article): Promise<ArticleRef>;
+    replaceArticle(article: Article): Promise<ArticleRef>;
+    deleteArticle(ref: ArticleRef): Promise<void>;
 }
 
 export function createMemoryArticleFiles(initial: Record<string, string> = {}): EditableArticleFiles {
@@ -78,6 +81,9 @@ export function createMemoryArticleFiles(initial: Record<string, string> = {}): 
         },
         async write(name, text) {
             files.set(name, text);
+        },
+        async remove(name) {
+            if (!files.delete(name)) throw new Error(`No such file: ${name}`);
         },
     };
 }
@@ -133,6 +139,8 @@ function completedIn(record: string | null): string[] {
 }
 
 type Stored = { ref: ArticleRef, article: Article };
+
+const staleArticleError = () => new ArticleStoreError("stale-ref", "This article is no longer available.");
 
 /** Stray files are skipped here, so no caller ever sees one. */
 async function articleNames(files: ArticleFiles): Promise<string[]> {
@@ -219,6 +227,13 @@ export function createArticleStore(
     };
 }
 
+function assertUsable(article: Article): void {
+    const checked = checkArticle(article);
+    if (!checked.ok) {
+        throw new ArticleStoreError("invalid", `This article cannot be used for practice: ${checked.reason}.`);
+    }
+}
+
 export function createEditableArticleStore(
     files: EditableArticleFiles,
     progress: ProgressRecords,
@@ -239,13 +254,7 @@ export function createEditableArticleStore(
         ...createArticleStore(files, progress, random),
 
         async addArticle(article) {
-            const checked = checkArticle(article);
-            if (!checked.ok) {
-                throw new ArticleStoreError(
-                    "invalid",
-                    `This article cannot be used for practice: ${checked.reason}.`,
-                );
-            }
+            assertUsable(article);
             const { readable, names } = await readAll(files);
             if (readable.some((stored) => isSameArticle(stored.article, article))) {
                 throw new ArticleStoreError(
@@ -260,6 +269,24 @@ export function createEditableArticleStore(
             await files.write(ref, JSON.stringify(article));
             return ref;
         },
+
+        async replaceArticle(article) {
+            assertUsable(article);
+            const { readable } = await readAll(files);
+            const stored = readable.find((candidate) => isSameArticle(candidate.article, article));
+            if (stored === undefined) throw staleArticleError();
+            await files.write(stored.ref, JSON.stringify(article));
+            return stored.ref;
+        },
+
+        async deleteArticle(ref) {
+            // Never a stray file, which is not ours to delete.
+            if (!(await articleNames(files)).includes(ref)) throw staleArticleError();
+            // Progress goes first: if that fails the Article stays and can be deleted
+            // again, rather than leaving a record that no Article owns.
+            await progress.remove(ref);
+            await files.remove(ref);
+        },
     };
 }
 
@@ -268,14 +295,21 @@ export function createEditableArticleStore(
  * the store. `readText` reads the file the learner picked, wherever it is.
  */
 export function createDeclImporter(
-    store: Pick<EditableArticleStore, "addArticle">,
+    store: Pick<EditableArticleStore, "addArticle" | "replaceArticle">,
     readText: (path: string) => Promise<string>,
-): (path: string) => Promise<ArticleRef> {
+    confirmReplace: (article: Article) => Promise<boolean>,
+): (path: string) => Promise<ArticleRef | null> {
     return async (path) => {
         const parsed = parseDecl(await readText(path));
         if (!parsed.ok) {
             throw new ArticleStoreError("invalid", `This file is not a valid article: ${parsed.reason}.`);
         }
-        return store.addArticle(parsed.article);
+        try {
+            return await store.addArticle(parsed.article);
+        } catch (error) {
+            if (!(error instanceof ArticleStoreError && error.kind === "duplicate")) throw error;
+            if (!(await confirmReplace(parsed.article))) return null;
+            return store.replaceArticle(parsed.article);
+        }
     };
 }

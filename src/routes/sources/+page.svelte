@@ -2,6 +2,7 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import * as Attachment from "$lib/components/ui/attachment/index.js";
   import File from "@lucide/svelte/icons/file";
+  import Trash2 from "@lucide/svelte/icons/trash-2";
   import { type ArticleMetadata } from "$lib/articles";
   import { articles, importDeclFile, pickDeclFile } from "$lib/articles.tauri";
   import { messageOf } from "$lib/notices";
@@ -28,8 +29,26 @@
     try {
       const fpath = await pickDeclFile();
       if (fpath === null) return; // the learner cancelled the dialog
-      await importDeclFile(fpath);
-      await refresh();
+      try {
+        await importDeclFile(fpath);
+      } finally {
+        // Also after a failure: a replacement may have been written only in part.
+        await refresh();
+      }
+    } catch (e: unknown) {
+      report(e);
+    }
+  }
+
+  async function delete_article(article: ArticleMetadata) {
+    try {
+      if (!(await notices.confirm(`Delete "${article.title}"? Your progress on it is deleted too.`))) return;
+      try {
+        await articles.deleteArticle(article.ref);
+      } finally {
+        // Also after a failure: the Progress may be gone though the Article stayed.
+        await refresh();
+      }
     } catch (e: unknown) {
       report(e);
     }
@@ -60,6 +79,11 @@
           <Attachment.Title>{file.title}</Attachment.Title>
           <Attachment.Description>Origin: {file.origin}, {Intl.NumberFormat("de-DE",{style: "percent"}).format(file.completed)}</Attachment.Description>
         </Attachment.Content>
+        <Attachment.Actions>
+          <Attachment.Action title="Delete" onclick={() => delete_article(file)}>
+            <Trash2 />
+          </Attachment.Action>
+        </Attachment.Actions>
       </Attachment.Root>
     {/each}
   </div>

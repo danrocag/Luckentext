@@ -1,6 +1,6 @@
 # Message adapter and file picker
 
-Status: ready-for-agent
+Status: closed
 
 ## What
 

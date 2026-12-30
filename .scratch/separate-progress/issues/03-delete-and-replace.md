@@ -1,7 +1,7 @@
 # Delete and replace Articles
 
-Status: ready-for-agent
-Blocked by: 01 (implemented), 02
+Status: closed
+Blocked by: 01 (implemented), 02 (implemented)
 
 ## What
 

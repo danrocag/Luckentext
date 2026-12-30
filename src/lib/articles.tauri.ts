@@ -9,6 +9,7 @@ import {
     createDeclImporter,
     createEditableArticleStore,
 } from "$lib/articles";
+import { notices } from "$lib/notices.tauri";
 
 const baseDir = BaseDirectory.AppData;
 
@@ -45,6 +46,10 @@ function createTauriArticleFiles(): EditableArticleFiles {
         async write(name, text) {
             await ensureDir();
             await writeTextFile(await path.join(dir, name), text, { baseDir });
+        },
+        async remove(name) {
+            await ensureDir();
+            await remove(await path.join(dir, name), { baseDir });
         },
     };
 }
@@ -84,8 +89,18 @@ function createTauriProgressRecords(): ProgressRecords {
 /** The app's Article store. Creating it does no I/O. */
 export const articles = createEditableArticleStore(createTauriArticleFiles(), createTauriProgressRecords());
 
-/** Imports the decl file at `path`, an absolute path picked by the learner. */
-export const importDeclFile = createDeclImporter(articles, (path) => readTextFile(path));
+/**
+ * Imports the decl file at `path`, an absolute path picked by the learner.
+ * Null means it was imported before and the learner declined to replace it.
+ */
+export const importDeclFile = createDeclImporter(
+    articles,
+    (path) => readTextFile(path),
+    (article) =>
+        notices.confirm(
+            `"${article.title}" has already been imported. Replace it? Your progress is kept for every sentence whose text has not changed.`,
+        ),
+);
 
 /** Asks the learner for a decl file. Null means they cancelled. */
 export async function pickDeclFile(): Promise<string | null> {
