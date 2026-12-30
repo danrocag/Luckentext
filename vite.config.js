@@ -17,13 +17,18 @@ export default defineConfig(() => ({
   resolve: { conditions: [...defaultClientConditions, `luckentext-${target}`] },
   ssr: { resolve: { conditions: [...defaultServerConditions, `luckentext-${target}`] } },
 
+  // `dev` and `dev:web` can run at the same time, and each would delete the
+  // other's prepared dependencies from a shared folder.
+  cacheDir: `node_modules/.vite/${target}`,
+
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
   // 1. prevent Vite from obscuring rust errors
   clearScreen: false,
   // 2. tauri expects a fixed port, fail if that port is not available
   server: {
-    port: 1420,
+    // The web version has its own port, so it can run beside `tauri dev`.
+    port: target === "web" ? 5173 : 1420,
     strictPort: true,
     host: host || "127.0.0.1",
     hmr: host

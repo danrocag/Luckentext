@@ -6,12 +6,15 @@
   "imports": {
     "#platform": {
       "types": "./src/lib/platform/desktop.ts",
-      "luckentext-desktop": "./src/lib/platform/desktop.ts"
+      "luckentext-desktop": "./src/lib/platform/desktop.ts",
+      "luckentext-web": "./src/lib/platform/web.ts"
     }
   },
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",
+    "dev:web": "node scripts/vite-web.js dev",
+    "build:web": "node scripts/vite-web.js build",
     "preview": "vite preview",
     "prepare": "svelte-kit sync || echo ''",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
