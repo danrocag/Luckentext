@@ -14,4 +14,5 @@ export const platform: Platform = {
         },
         deleteArticle: (ref) => articles.deleteArticle(ref),
     },
+    creditFor: () => null,
 };
