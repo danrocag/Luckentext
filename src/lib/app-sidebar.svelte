@@ -1,4 +1,5 @@
 <script lang="ts">
+ import { resolve } from "$app/paths";
  import SportsShoeIcon from "@lucide/svelte/icons/sport-shoe";
  import Files from "@lucide/svelte/icons/files";
  import * as Sidebar from "$lib/components/ui/sidebar/index.js";
@@ -7,12 +8,12 @@
  const items = [
   {
    title: "Sources",
-   url: "sources",
+   url: resolve("/sources"),
    icon: Files,
   },
     {
    title: "Exercises",
-   url: "/",
+   url: resolve("/"),
    icon: SportsShoeIcon
   },
  ];
