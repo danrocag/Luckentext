@@ -1,7 +1,7 @@
 # Credit Wikipedia
 
-Status: ready-for-agent
-Blocked by: 03
+Status: closed
+Blocked by: 03 (implemented)
 
 ## What
 

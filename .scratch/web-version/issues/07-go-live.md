@@ -1,7 +1,7 @@
 # Go live
 
 Status: ready-for-human
-Blocked by: 06
+Blocked by: 06 (implemented)
 
 ## What
 

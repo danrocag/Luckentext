@@ -1,7 +1,7 @@
 # The web version, run locally
 
-Status: ready-for-agent
-Blocked by: 02
+Status: closed
+Blocked by: 02 (implemented)
 
 ## What
 

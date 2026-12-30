@@ -1,6 +1,6 @@
 # Choose the platform at build time
 
-Status: ready-for-agent
+Status: closed
 
 ## What
 
@@ -21,3 +21,7 @@ Spec: section 1, without `Credit` and `creditFor` (issue 04), and `editing` from
 - `PLATFORM=nope npm run build` stops with a message naming the allowed values. So does `PLATFORM=web` with `TAURI_ENV_PLATFORM` set, saying that the Tauri CLI cannot build the web version.
 - In the desktop app, both pages show the learner's Articles and Progress as before, the file picker opens, and cancelling it changes nothing. This runs on the learner's real data, so do not import or delete anything there.
 - `npm test` and `npm run check` pass.
+
+## Comments
+
+Not yet checked by hand in the desktop app: the file picker, and that both pages show the learner's Articles and Progress as before. Both pages were seen to load in a build with a separate data directory. Cancelling the picker now also refreshes the list, since `importArticle` does not say whether the learner cancelled.

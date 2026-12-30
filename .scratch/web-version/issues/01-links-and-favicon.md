@@ -1,6 +1,6 @@
 # Links and favicon
 
-Status: ready-for-agent
+Status: closed
 
 ## What
 

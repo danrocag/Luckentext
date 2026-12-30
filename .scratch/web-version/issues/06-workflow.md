@@ -1,7 +1,7 @@
 # Deployment workflow
 
-Status: ready-for-agent
-Blocked by: 04, 05
+Status: closed
+Blocked by: 04 (implemented), 05 (implemented)
 
 ## What
 

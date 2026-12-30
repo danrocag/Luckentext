@@ -1,7 +1,7 @@
 # Build the static site
 
-Status: ready-for-agent
-Blocked by: 01, 03
+Status: closed
+Blocked by: 01 (implemented), 03 (implemented)
 
 ## What
 
